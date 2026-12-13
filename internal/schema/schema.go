@@ -279,7 +279,11 @@ func Mount(r chi.Router, db *sql.DB) {
 				return
 			}
 		}
-		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: read})
+		opts := &sql.TxOptions{ReadOnly: read}
+		if read {
+			opts.Isolation = sql.LevelRepeatableRead
+		}
+		tx, err := db.BeginTx(ctx, opts)
 		if err != nil {
 			failure(w, err)
 			return
@@ -299,7 +303,12 @@ func Mount(r chi.Router, db *sql.DB) {
 				failure(w, err)
 				return
 			}
-			send(w, 200, map[string]any{"tables": list})
+			links, err := relations(ctx, tx, list)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			send(w, 200, map[string]any{"tables": list, "links": links})
 			return
 		}
 		err = apply(ctx, tx, req, r.Method == "PATCH")

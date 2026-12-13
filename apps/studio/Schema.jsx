@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Table2,
+  Workflow,
   KeyRound,
   Link2,
   Plus,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 import { Dialog, t } from "./common";
 import "./schema.css";
+import Diagram from "./Diagram.jsx";
 
 const types = [
   "text",
@@ -390,6 +392,7 @@ export default function Schema({
   report,
   error,
 }) {
+  const [diagram, setDiagram] = useState(true);
   const [selected, select] = useState(""),
     [modal, edit] = useState(null);
   const tables = manager.tables;
@@ -445,91 +448,119 @@ export default function Schema({
             )}
           </p>
         ) : (
-          <div className="catalog">
-            <nav aria-label={t("Daftar tabel", "Tables")}>
-              {tables.map((x) => (
-                <button
-                  key={x.name}
-                  aria-current={x === table ? "true" : undefined}
-                  onClick={() => {
-                    select(x.name);
+          <>
+            <div className="erd-switch">
+              <button aria-pressed={diagram} onClick={() => setDiagram(true)}>
+                <Workflow />
+                Diagram ERD
+              </button>
+              <button aria-pressed={!diagram} onClick={() => setDiagram(false)}>
+                <Table2 />
+                {t("Struktur", "Structure")}
+              </button>
+            </div>
+            <Diagram
+              key={JSON.stringify(
+                tables.map((t) => [t.name, t.columns.length]),
+              )}
+              tables={tables}
+              links={manager.links}
+              selected={table.name}
+              select={select}
+              visible={diagram}
+              inspect={(name) => {
+                select(name);
+                setDiagram(false);
+              }}
+            />
+            {!diagram && (
+              <div className="catalog">
+                <nav aria-label={t("Daftar tabel", "Tables")}>
+                  {tables.map((x) => (
+                    <button
+                      key={x.name}
+                      aria-current={x === table ? "true" : undefined}
+                      onClick={() => {
+                        select(x.name);
+                        notify("");
+                        report("");
+                      }}
+                    >
+                      <Table2 />
+                      {x.name}
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </nav>
+                <select
+                  className="pick-table"
+                  aria-label={t("Pilih tabel", "Select table")}
+                  value={table.name}
+                  onChange={(e) => {
+                    select(e.target.value);
                     notify("");
                     report("");
                   }}
                 >
-                  <Table2 />
-                  {x.name}
-                  <ChevronRight />
-                </button>
-              ))}
-            </nav>
-            <select
-              className="pick-table"
-              aria-label={t("Pilih tabel", "Select table")}
-              value={table.name}
-              onChange={(e) => {
-                select(e.target.value);
-                notify("");
-                report("");
-              }}
-            >
-              {tables.map((x) => (
-                <option key={x.name}>{x.name}</option>
-              ))}
-            </select>
-            <div className="structure">
-              <header>
-                <div>
-                  <h2>{table.name}</h2>
-                  <p>{labels(table)}</p>
+                  {tables.map((x) => (
+                    <option key={x.name}>{x.name}</option>
+                  ))}
+                </select>
+                <div className="structure">
+                  <header>
+                    <div>
+                      <h2>{table.name}</h2>
+                      <p>{labels(table)}</p>
+                    </div>
+                    <button
+                      className="outline"
+                      disabled={busy}
+                      onClick={() => open(table)}
+                    >
+                      <Plus />
+                      {newField}
+                    </button>
+                  </header>
+                  <div className="scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t("Kolom", "Column")}</th>
+                          <th>{t("Tipe", "Type")}</th>
+                          <th>{t("Aturan", "Constraints")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {table.columns.map((c) => (
+                          <tr key={c.name}>
+                            <td>
+                              <b>{c.name}</b>
+                              {c.reference && (
+                                <span>
+                                  <Link2 />
+                                  {c.reference}
+                                </span>
+                              )}
+                            </td>
+                            <td>{c.type}</td>
+                            <td>
+                              {c.primary && (
+                                <span>
+                                  <KeyRound /> PK
+                                </span>
+                              )}
+                              {c.auto && <small>Auto</small>}
+                              <small>{c.nullable ? "NULL" : "NOT NULL"}</small>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <button
-                  className="outline"
-                  disabled={busy}
-                  onClick={() => open(table)}
-                >
-                  <Plus />
-                  {newField}
-                </button>
-              </header>
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t("Kolom", "Column")}</th>
-                      <th>{t("Tipe", "Type")}</th>
-                      <th>{t("Aturan", "Constraints")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {table.columns.map((c) => (
-                      <tr key={c.name}>
-                        <td>
-                          <b>{c.name}</b>
-                          {c.reference && (
-                            <span>
-                              <Link2 />
-                              {c.reference}
-                            </span>
-                          )}
-                        </td>
-                        <td>{c.type}</td>
-                        <td>
-                          {c.primary && (
-                            <span>
-                              <KeyRound /> PK
-                            </span>
-                          )}
-                          {c.auto && <small>Auto</small>}
-                          <small>{c.nullable ? "NULL" : "NOT NULL"}</small>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
-            </div>
-          </div>
+            )}
+          </>
         )}
       </section>
       {modal && (

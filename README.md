@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.4.4
+## Core Go 0.4.5
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -36,6 +36,16 @@ Buka [Skema](http://127.0.0.1:8090/#schema) dan masukkan token dari `./bin/slb a
 5. Pilih **Tinjau** lalu konfirmasi. **Tambah kolom** pada tabel yang sudah ada menambahkan satu kolom nullable tanpa nilai awal. Baris lama mendapat NULL untuk kolom ini. Penghapusan, penggantian nama dan perubahan tipe tidak tersedia.
 
 Endpoint lokal /studio/admin/schema menerima Bearer token admin. GET membaca struktur, POST membuat tabel dan PATCH menambahkan kolom. Perintah DDL dibentuk dari isian terstruktur dengan tipe yang diizinkan server. Jika izin bawaan PostgreSQL mengekspos tabel baru kepada role lain, pembuatan tabel dibatalkan.
+
+#### Diagram ERD
+
+Setelah akses admin dibuka, tab **Diagram ERD** menampilkan tabel dari katalog skema. Panah mengarah dari kolom foreign key ke kolom tujuan. Pilih kartu untuk melihat daftar relasinya, lalu pilih satu relasi untuk menyorot pasangan kolom. Foreign key gabungan dihitung sebagai satu relasi. Referensi ke tabel di luar katalog, termasuk slb_auth, tidak ditampilkan. Tombol **Segarkan** memuat ulang metadata.
+
+- Geser kartu atau latar kanvas dengan mouse atau sentuhan. Setelah fokus pada judul kartu atau kanvas, gunakan tombol panah untuk menggeser dan Shift untuk langkah lebih besar.
+- Gunakan tombol + dan −, Ctrl atau ⌘ sambil menggulir, atau dua jari untuk zoom. Pilih persentase untuk kembali ke 100%. **Tampilkan semua** menyesuaikan skala dan **Susun ulang** mengembalikan tata letak otomatis.
+- Pilih nama tabel dari menu untuk memusatkannya. Pilih **Lihat struktur** untuk membuka kolom tabel tersebut dan menggunakan formulir penambahan kolom.
+
+Pergeseran kartu hanya mengubah tampilan di memori browser. Tata letak tidak disimpan saat keluar dari Skema, mengunci akses, memuat ulang halaman, atau mengubah daftar tabel atau jumlah kolom. GET /studio/admin/schema mengembalikan tables dan links dalam satu snapshot PostgreSQL. Setiap entri links memuat constraint, from, column, to, dan target.
 
 ### Pengelola autentikasi
 

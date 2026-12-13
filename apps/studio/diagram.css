@@ -1,0 +1,252 @@
+.erd-switch,
+.erd-bar,
+.erd-tools,
+.erd-info,
+.erd-info > div,
+.erd-links b,
+.erd-field {
+  display: flex;
+  align-items: center;
+}
+.erd-switch {
+  gap: 5px;
+  padding: 0 20px 12px;
+}
+.erd-switch button {
+  padding: 0 14px;
+  font-size: 13px;
+}
+.erd-switch [aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+}
+.erd-bar,
+.erd-info {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--dim);
+}
+.erd-bar select {
+  min-width: 152px;
+  max-width: 36%;
+  font-weight: 560;
+}
+.erd-bar > span {
+  margin-right: auto;
+}
+.erd-tools {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.erd-tools button:nth-child(2) {
+  width: 54px;
+  font-variant-numeric: tabular-nums;
+}
+.erd-tools button:nth-child(n + 4) {
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}
+.erd-board {
+  position: relative;
+  overflow: clip;
+  height: clamp(390px, 49vh, 640px);
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, #a1acc266 1px, transparent 1.4px);
+  border-top: 1px solid var(--border);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.erd-board:focus-visible {
+  outline-offset: -3px;
+}
+.erd-layer,
+.erd-wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  transform-origin: 0 0;
+}
+.erd-wires {
+  pointer-events: none;
+  color: #8395b3;
+  fill: currentColor;
+}
+.erd-wires path {
+  stroke: currentColor;
+  stroke-width: 2.3;
+  fill: none;
+}
+.erd-wires .lit {
+  color: var(--blue);
+}
+.erd-wires circle {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  fill: var(--card);
+}
+.erd-node {
+  position: absolute;
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 5px 16px #10275710;
+  --accent: var(--blue);
+}
+.erd-node.accent1 {
+  --accent: var(--green);
+}
+.erd-node.accent2 {
+  --accent: #8252de;
+}
+.erd-node.accent3 {
+  --accent: #b45a13;
+}
+.dark .erd-node.accent2 {
+  --accent: #c4a5ff;
+}
+.dark .erd-node.accent3 {
+  --accent: #ffbe88;
+}
+.erd-node.current {
+  z-index: 2;
+  box-shadow:
+    0 0 0 2px var(--blue),
+    0 0 0 6px #357bff14,
+    0 6px 20px #17386e16;
+}
+.erd-node button {
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--accent) 9%, var(--card));
+  width: 100%;
+  justify-content: start;
+  cursor: grab;
+  padding: 0 14px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+}
+.erd-node button svg:last-child {
+  margin-left: auto;
+  color: var(--dim);
+}
+.erd-board:active,
+.erd-board:active button {
+  cursor: grabbing;
+}
+.erd-node b,
+.erd-field code {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.erd-node b {
+  color: var(--text);
+  font-weight: 640;
+}
+.erd-field {
+  gap: 9px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+.erd-field + .erd-field {
+  border-top: 1px solid var(--border);
+}
+.erd-field b {
+  font-weight: 510;
+}
+.erd-field svg,
+.erd-field span {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--blue);
+}
+.erd-field svg[aria-label="PK"] {
+  color: #bc710a;
+}
+.dark .erd-field svg[aria-label="PK"] {
+  color: #ffc871;
+}
+.erd-field code {
+  font-size: 12px;
+  color: var(--dim);
+  max-width: 46%;
+  margin-left: auto;
+}
+.erd-field.marked {
+  background: var(--tint);
+}
+.erd-info > div,
+.erd-links b {
+  gap: 8px;
+}
+.erd-links {
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.erd-links b {
+  margin-bottom: 8px;
+}
+.erd-links button {
+  padding: 6px 10px;
+  flex-wrap: wrap;
+  text-align: left;
+  max-width: 100%;
+  font-size: 12px;
+}
+.erd-links button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.erd-links svg {
+  color: var(--blue);
+}
+@media (pointer: coarse) {
+  .erd-tools button,
+  .erd-switch button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 650px) {
+  .erd-bar,
+  .erd-info,
+  .erd-links {
+    padding: 10px 12px;
+  }
+  .erd-switch {
+    padding: 0 8px 10px;
+  }
+  .erd-switch button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .erd-bar select {
+    min-width: 0;
+    max-width: 53%;
+    flex: 1;
+  }
+  .erd-board {
+    height: 460px;
+  }
+  .erd-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .erd-info > div {
+    display: none;
+  }
+  .erd-info button {
+    width: 100%;
+  }
+}

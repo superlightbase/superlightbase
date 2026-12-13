@@ -92,7 +92,19 @@ for bad in [dict(name="required",type="integer"), dict(name="other",type="unknow
 for bad in [dict(parent, table="bad.name"),dict(parent,table="no_pk",columns=[dict(name="x",type="text")]),
             dict(parent,table="bad_ref",columns=[pk,dict(name="k",type="bigint",reference="private_data.id")])]:
     call(schema,key,bad,400)
-catalog = {item["name"]:item for item in call(schema,key)["tables"]}
+subprocess.run(["psql", "-Xq", expected, "-v", "ON_ERROR_STOP=1", "-c", """
+CREATE TABLE slb_api.shipment (
+    id integer PRIMARY KEY, previous integer REFERENCES slb_api.shipment(id),
+    item integer, location integer,
+    FOREIGN KEY(location,item) REFERENCES slb_api.inventory(store,product)
+)"""], check=True)
+snapshot = call(schema,key)
+pairs = [(x["column"],x["to"],x["target"]) for x in snapshot["links"] if x["from"]=="shipment"]
+assert ("previous","shipment","id") in pairs
+assert [pair for pair in pairs if pair[1]=="inventory"] == [
+    ("location","inventory","store"),("item","inventory","product")]
+assert not any(x["from"]=="notes" for x in snapshot["links"])
+catalog = {item["name"]:item for item in snapshot["tables"]}
 assert catalog["staff"]["columns"][1]["reference"] == "departments.id"
 assert len(catalog["staff"]["columns"]) == 3
 assert "bad_ref" not in catalog and "no_pk" not in catalog
