@@ -25,7 +25,16 @@ var (
 	busy      = errors.New("busy")
 )
 
-func (s *Service) credentials(ctx context.Context, signup bool, email, password string) (tokens, error) {
+type credentialMode int
+
+const (
+	loginMode credentialMode = iota
+	signupMode
+	adminCreate
+)
+
+func (s *Service) credentials(ctx context.Context, mode credentialMode, email, password string) (tokens, error) {
+	signup := mode != loginMode
 	email = strings.ToLower(strings.TrimSpace(email))
 	address, err := mail.ParseAddress(email)
 	_, domain, found := strings.Cut(email, "@")
@@ -66,6 +75,9 @@ func (s *Service) credentials(ctx context.Context, signup bool, email, password 
 		if err != nil {
 			return tokens{}, err
 		}
+	}
+	if mode == adminCreate {
+		return tokens{User: user}, tx.Commit()
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM slb_auth.sessions WHERE expires_at<=now()"); err != nil {
 		return tokens{}, err
@@ -142,9 +154,9 @@ func reply(w http.ResponseWriter, value any, err error) {
 
 func (s *Service) Mount(router chi.Router) {
 	limit := rate.NewLimiter(1, 10)
-	passwordHandler := func(signup bool) http.HandlerFunc {
+	passwordHandler := func(mode credentialMode) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if signup && !s.IsApp(r.Header.Get("Authorization")) {
+			if mode == signupMode && !s.IsApp(r.Header.Get("Authorization")) {
 				reply(w, nil, unauthorized)
 				return
 			}
@@ -157,7 +169,7 @@ func (s *Service) Mount(router chi.Router) {
 				reply(w, nil, err)
 				return
 			}
-			result, err := s.credentials(r.Context(), signup, input.Email, input.Password)
+			result, err := s.credentials(r.Context(), mode, input.Email, input.Password)
 			reply(w, result, err)
 		}
 	}
@@ -169,8 +181,8 @@ func (s *Service) Mount(router chi.Router) {
 				next.ServeHTTP(w, r.WithContext(ctx))
 			})
 		})
-		r.Post("/signup", passwordHandler(true))
-		r.Post("/login", passwordHandler(false))
+		r.Post("/signup", passwordHandler(signupMode))
+		r.Post("/login", passwordHandler(loginMode))
 		r.Post("/refresh", func(w http.ResponseWriter, r *http.Request) {
 			var input struct {
 				Refresh string `json:"refresh_token"`

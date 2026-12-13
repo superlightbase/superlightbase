@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"superlightbase/internal/auth"
 	"superlightbase/internal/config"
 	"superlightbase/internal/server"
 )
@@ -33,6 +34,18 @@ func main() {
 			return err
 		}
 		return server.Run(cmd.Context(), cfg)
+	}})
+	root.AddCommand(&cobra.Command{Use: "admin-token", Short: "Terbitkan token admin Studio untuk 15 menit", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return err
+		}
+		token, err := auth.IssueAdminToken(cmd.Context(), cfg.DatabaseURL)
+		if err != nil {
+			return err
+		}
+		fmt.Println(token)
+		return nil
 	}})
 	if err := root.ExecuteContext(ctx); err != nil {
 		slog.Error("Perintah gagal", "error", err)

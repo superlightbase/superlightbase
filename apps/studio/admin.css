@@ -1,0 +1,213 @@
+.admin,
+.admin .summary,
+.admin .unlock {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin .summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.admin .summary .card,
+.admin .command,
+.admin header,
+.admin footer,
+.admin .lookup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin .summary .card {
+  padding: 18px 22px;
+  color: var(--dim);
+  font-weight: 550;
+}
+.admin strong {
+  margin-left: auto;
+  font-size: 26px;
+  color: var(--text);
+}
+.admin .shield {
+  color: var(--blue);
+  background: var(--tint);
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.admin .summary .card:last-child .shield {
+  background: var(--mint);
+  color: var(--green);
+}
+.admin .unlock {
+  grid-template-columns: 1.1fr 1fr;
+  gap: 32px;
+  padding: 32px;
+  align-items: center;
+}
+.admin .unlock h2 {
+  margin: 14px 0 6px;
+  font-size: 20px;
+}
+.admin .unlock form {
+  padding: 24px;
+  background: var(--bg);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  max-width: none;
+}
+.admin .unlock form button {
+  width: 100%;
+  margin: 0;
+  min-height: 42px;
+}
+.admin .unlock form p {
+  font-size: 12px;
+  margin-top: 12px;
+}
+.admin label {
+  font-weight: 550;
+  font-size: 13px;
+}
+.admin input {
+  font-weight: 400;
+}
+.admin .command {
+  padding: 5px 8px 5px 15px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  margin-top: 18px;
+  justify-content: space-between;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.admin .command button {
+  background: transparent;
+}
+.admin .command button:hover {
+  background: var(--soft);
+}
+.admin header,
+.admin footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.admin .directory header,
+.admin .directory footer {
+  padding: 20px;
+}
+.admin h2 {
+  margin-right: auto;
+}
+.admin .lookup {
+  padding: 0 20px 14px;
+  max-width: none;
+}
+.admin .lookup input {
+  max-width: 400px;
+  min-width: 0;
+  margin: 0;
+}
+.admin .lookup button,
+.admin footer button {
+  margin: 0;
+}
+.admin .person {
+  width: 100%;
+  border-radius: 0;
+  border-top: 1px solid var(--border);
+  padding: 14px 21px;
+  text-align: left;
+  gap: 14px;
+  justify-content: flex-start;
+  min-height: 76px;
+}
+.admin .person .avatar {
+  height: 36px;
+  display: grid;
+  place-items: center;
+}
+.admin .person b {
+  color: var(--text);
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.admin .person small {
+  display: block;
+  margin-top: 5px;
+  font-weight: 450;
+}
+.admin .person span:nth-child(3) {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.admin .entry {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.admin .entry button {
+  color: #be2239;
+}
+.dark .admin .entry button {
+  color: #ff92a2;
+}
+.admin dialog footer {
+  margin-top: 18px;
+}
+.admin .blank {
+  text-align: center;
+  border-top: 1px solid var(--border);
+  padding: 38px 22px;
+}
+.admin [role="status"] {
+  color: var(--green);
+}
+@media (max-width: 850px) {
+  .admin .unlock {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+    gap: 22px;
+  }
+  .admin .summary .card {
+    padding: 14px;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .admin .summary .shield,
+  .admin .person .avatar {
+    display: none;
+  }
+  .admin .summary strong {
+    margin-left: 0;
+    width: 100%;
+  }
+  .admin,
+  .admin .summary {
+    gap: 12px;
+  }
+  .admin .unlock form {
+    padding: 14px;
+  }
+  .admin .directory header,
+  .admin .lookup,
+  .admin .person {
+    padding: 12px;
+    gap: 7px;
+  }
+  .admin .directory header {
+    justify-content: flex-start;
+  }
+  .admin .person b {
+    font-size: 13px;
+  }
+  .admin button {
+    min-height: 44px;
+  }
+  .admin .lookup button {
+    padding: 0 10px;
+  }
+}

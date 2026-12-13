@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.4.2
+## Core Go 0.4.3
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -22,8 +22,24 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 
 - Ringkasan lokal dapat dibaca tanpa login. Endpoint /studio/overview menampilkan nama dan ukuran database, versi, jumlah akun dan sesi, serta metadata kolom dan RLS tabel API dengan hak SELECT eksplisit. Jaga agar Core hanya diakses di komputer tepercaya. Jangan teruskan port ini ke jaringan publik.
 - Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
-- Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial. Halaman Autentikasi hanya menampilkan jumlah akun dan sesi serta rute API.
+- Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
+
+### Pengelola autentikasi
+
+Jalankan Core 0.4.3 agar migrasi 00004 menambahkan tabel privat slb_auth.studio_admin_tokens. Di terminal kedua, dari folder yang berisi slb.json, jalankan perintah berikut dengan akses PostgreSQL milik pengelola Core.
+
+```sh
+./bin/slb admin-token
+```
+
+Tempel token di [Autentikasi](http://127.0.0.1:8090/#auth) lalu pilih **Buka pengelola**. Gunakan opsi --config dan SLB_DATABASE_URL yang sama dengan server jika dikonfigurasi khusus. Simpan token hanya untuk diri sendiri. Kunci aplikasi dan JWT pengguna tidak memberi hak admin.
+
+- Token berlaku 15 menit sejak diterbitkan. Database menyimpan hash SHA-256 dan waktu kedaluwarsa. CLI membersihkan token kedaluwarsa ketika menerbitkan token baru.
+- **Kunci** mencabut token saat ini di server dan membersihkan tampilan. Jika hanya berpindah halaman, Studio membuang token dari memori komponen, tetapi token tetap berlaku di server sampai kedaluwarsa atau dicabut.
+- Cari email dan pilih akun untuk melihat sesi yang masih aktif. Daftar akun berisi hingga 20 pengguna per halaman. **Buat akun** membutuhkan email dan kata sandi minimal 12 karakter. Core tidak menerbitkan sesi saat admin membuat akun.
+- **Cabut sesi** memerlukan konfirmasi. Core memeriksa ID pengguna dan sesi, lalu menghapus sesi dan refresh token terkait. Sesi lain tetap berlaku.
+- API lokal memakai Bearer token admin di bawah /studio/admin. GET dan POST /users melayani daftar dan pembuatan akun. GET /users/{id}/sessions menampilkan sesi. DELETE /users/{id}/sessions/{session} mencabut sesi. DELETE /token mencabut token admin saat ini.
 
 ### Editor SQL
 

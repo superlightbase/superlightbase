@@ -35,6 +35,7 @@ import "./style.css";
 import { request, t, bytes, Dialog, english } from "./common";
 import Chart from "./Chart";
 import Rows from "./Rows";
+import Admin from "./Admin";
 const Sql = React.lazy(() => import("./Sql"));
 
 const client = new QueryClient({
@@ -261,6 +262,7 @@ function App() {
   const ready = info && m && h && l;
   const error = [overview, live, health, metrics].some((x) => x.isError);
   const refresh = () => client.invalidateQueries();
+  const adminRefresh = React.useRef(null);
   const toggle = t("Ganti tema", "Toggle theme");
   const cards = ready && (
     <Cards
@@ -372,7 +374,10 @@ function App() {
             <button
               className="outline"
               disabled={overview.isFetching}
-              onClick={refresh}
+              onClick={() => {
+                refresh();
+                adminRefresh.current?.();
+              }}
             >
               <RefreshCw />
               {t("Segarkan", "Refresh")}
@@ -444,23 +449,11 @@ function App() {
                 </>
               )}
               {page === "auth" && (
-                <>
-                  <Details
-                    title={t("Aktivitas akun", "Account activity")}
-                    items={[
-                      [t("Pengguna terdaftar", "Registered users"), info.users],
-                      [t("Sesi aktif", "Active sessions"), info.sessions],
-                    ]}
-                  />
-                  <Details
-                    title="Auth API"
-                    items={[
-                      ["POST", "/auth/v1/login"],
-                      ["GET", "/auth/v1/sessions"],
-                      ["DELETE", "/auth/v1/sessions/{id}"],
-                    ].map(([a, b]) => [b, a])}
-                  />
-                </>
+                <Admin
+                  info={info}
+                  refresh={refresh}
+                  refreshRef={adminRefresh}
+                />
               )}
               {page === "settings" && (
                 <>
