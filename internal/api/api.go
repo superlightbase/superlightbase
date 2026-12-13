@@ -3,7 +3,6 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"superlightbase/internal/auth"
 )
 
 var (
@@ -25,14 +25,28 @@ var (
 	identifier = regexp.MustCompile("^[a-z_][a-z0-9_]{0,62}$")
 )
 
-func Mount(router chi.Router, db *sql.DB, key string) {
+func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		if key == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+key)) != 1 {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			fail(w, 401, "Kunci API diperlukan")
-			return
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		header := r.Header.Get("Authorization")
+		role := "SET LOCAL ROLE slb_api_user"
+		var userID string
+		if !sessions.IsApp(header) {
+			user, err := sessions.Verify(ctx, header)
+			if err != nil {
+				if auth.InvalidSession(err) {
+					w.Header().Set("WWW-Authenticate", "Bearer")
+					fail(w, 401, "Kunci API atau sesi tidak valid")
+				} else {
+					fail(w, 503, "Layanan autentikasi tidak tersedia")
+				}
+				return
+			}
+			userID = user.ID
+			role = "SET LOCAL ROLE slb_authenticated"
 		}
 		query, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
@@ -56,19 +70,21 @@ func Mount(router chi.Router, db *sql.DB, key string) {
 				return
 			}
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
-		defer cancel()
 		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: r.Method == "GET"})
 		if err != nil {
 			fail(w, 503, "Database tidak tersedia")
 			return
 		}
 		defer tx.Rollback()
-		if _, err = tx.ExecContext(ctx, "SET LOCAL ROLE slb_api_user"); err != nil {
+		if _, err = tx.ExecContext(ctx, role); err != nil {
 			fail(w, 503, "Role API belum siap")
 			return
 		}
 		if _, err = tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
+			report(w, err)
+			return
+		}
+		if _, err = tx.ExecContext(ctx, "SELECT set_config('slb.user_id',$1,true)", userID); err != nil {
 			report(w, err)
 			return
 		}

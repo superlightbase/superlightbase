@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.2.0
+## Core Go 0.3.0
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5 dan PostgreSQL aktif.
 
@@ -18,14 +18,15 @@ Build menghasilkan CLI lokal dan dua executable Linux (ARM64 dan AMD64) beserta 
 
 ### Database REST API
 
-Setelah Core pertama kali menerapkan migrasi, jalankan perintah berikut di terminal kedua dengan akun administrator pengembangan yang juga menjalankan migrasi. Skrip pertama menyiapkan role PostgreSQL tingkat klaster `slb_api_user` (NOLOGIN) dan memberi akun tersebut hak beralih role. Skrip kedua memasang contoh POS kosong sekali saja.
+Setelah Core menerapkan migrasi, jalankan skrip pertama di terminal kedua dengan akun administrator pengembangan yang juga menjalankan migrasi. Skrip ini menyiapkan dua role NOLOGIN tingkat klaster, slb_api_user untuk aplikasi dan slb_authenticated untuk pengguna. Jalankan ulang skrip pertama saat naik dari 0.2. Dua skrip contoh bersifat opsional dan masing-masing cukup dipasang sekali pada database pengembangan.
 
 ```sh
 psql -X -h 127.0.0.1 -d superlightbase_core -f scripts/enable-api.sql
 psql -X -h 127.0.0.1 -d superlightbase_core -f examples/pos.sql
+psql -X -h 127.0.0.1 -d superlightbase_core -f examples/notes.sql
 ```
 
-Core membaca kunci dari `api_key` dalam `slb.json` saat mulai. Versi 0.2 menghasilkan kunci acak saat init. Untuk konfigurasi lama, isi api_key dengan nilai acak minimal 24 karakter atau set `SLB_API_KEY` sebelum start. Variabel lingkungan menang saat keduanya ada. Tanpa kunci, REST merespons 401. Kunci ini untuk satu aplikasi tepercaya lokal. Semua pemegang kunci memakai role yang sama.
+Core membaca kunci dari `api_key` dalam `slb.json` saat mulai. Perintah init menghasilkan kunci acak. Untuk konfigurasi lama, isi api_key dengan nilai acak minimal 24 karakter atau set `SLB_API_KEY` sebelum start. Variabel lingkungan menang saat keduanya ada. Simpan kunci ini di aplikasi server tepercaya. Klien pengguna mengirim JWT miliknya.
 
 Contoh berikut memakai konfigurasi lokal default dan mencetak status stok. Jalankan dari root proyek.
 
@@ -50,6 +51,48 @@ Ganti 1 dengan ID hasil POST. RPC sell mengembalikan sold, replay jika struk yan
 - Tabel ditemukan saat permintaan masuk dalam skema slb_api. Gunakan nama tabel dan fungsi berhuruf kecil, angka dan garis bawah, diawali huruf atau garis bawah. Tabel memerlukan primary key dan GRANT SELECT langsung ke slb_api_user. Berikan hak INSERT, UPDATE atau DELETE sesuai kebutuhan. Untuk kolom serial, berikan USAGE pada sequence terkait. Kolom identity dan generated ditentukan database. PATCH dan DELETE memerlukan filter eq pada seluruh komponen primary key.
 - Filter digabung dengan AND. Operator tersedia meliputi eq, neq, gt, gte, lt, lte, like, ilike, is.null dan not.is.null. Gunakan %25 untuk wildcard persen. GET mencadangkan nama parameter limit (default 50, maksimum 100), offset, order (misalnya stock.desc,name.asc) dan include. Primary key menjadi pengurutan akhir. Include menerima satu nama tabel induk dengan satu relasi foreign key yang jelas dan izin SELECT langsung.
 - RPC menerima satu argumen jsonb dan mengembalikan jsonb. Gunakan nama unik tanpa overload, cabut EXECUTE dari PUBLIC dan berikan EXECUTE langsung ke slb_api_user. Seluruh operasi per permintaan memakai transaksi dengan SET LOCAL ROLE. Lihat [contoh SQL](examples/pos.sql). Tes integrasi juga mencakup RLS dengan kebijakan contoh, izin role, kunci gabungan dan transaksi bersamaan.
+
+### Autentikasi dan sesi
+
+Gunakan JSON untuk POST. Login dan pendaftaran menerima email serta password sepanjang minimal 12 karakter dan maksimal 1.024 byte. Batas isi permintaan kredensial dan refresh 8 KiB. Login dan pendaftaran berbagi batas 10 permintaan awal, pulih satu per detik per proses, dengan dua proses hashing bersamaan. Kode 429 berarti klien perlu menunggu.
+
+| Permintaan | Otorisasi | Hasil |
+|---|---|---|
+| POST /auth/v1/signup | Bearer API key aplikasi | Buat akun dan sesi |
+| POST /auth/v1/login | Email dan password di JSON | Sesi baru |
+| POST /auth/v1/refresh | JSON dengan field refresh_token | Sepasang token baru |
+| GET /auth/v1/me | Bearer JWT | ID pengguna, email dan session_id |
+| GET /auth/v1/sessions | Bearer JWT | Daftar sesi aktif sendiri |
+| DELETE /auth/v1/sessions/{id} | Bearer JWT | Cabut sesi sendiri berdasarkan ID |
+| POST /auth/v1/logout | Bearer JWT | Cabut sesi saat ini |
+
+Signup, login dan refresh menghasilkan `access_token`, `refresh_token`, `expires_in` dalam detik dan `user`. JWT HS256 berlaku hingga 15 menit. Server memeriksa sesi aktif setiap permintaan. Sesi berakhir 30 hari setelah dibuat. Kirim satu permintaan refresh pada satu waktu dan ganti kedua token bersama-sama. Pemakaian ulang token refresh lama mencabut sesi terkait, termasuk pasangan yang baru diterbitkan. Login ulang jika rotasi terputus dan hasilnya tidak diketahui.
+
+Contoh dari root proyek setelah memasang notes.sql, dengan api_key bawaan. Gunakan email uji baru. Untuk akun yang sudah ada, gunakan jalur /auth/v1/login dan ganti argumen key dengan string kosong.
+
+```python
+import getpass
+import json
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+def call(path, token, body=None):
+    headers = {"Content-Type": "application/json", "Authorization": "Bearer " + token}
+    data = json.dumps(body).encode() if body is not None else None
+    with urlopen(Request("http://127.0.0.1:8090" + path, data, headers)) as response:
+        return json.load(response)
+
+key = json.loads(Path("slb.json").read_text())["api_key"]
+session = call("/auth/v1/signup", key, {"email": input("Email "), "password": getpass.getpass()})
+jwt = session["access_token"]
+call("/rest/v1/notes", jwt, {"body": "Catatan pribadi"})
+print(call("/rest/v1/notes", jwt))
+call("/auth/v1/logout", jwt, {})
+```
+
+REST menempatkan identitas JWT dalam transaksi dengan role slb_authenticated. Beri role ini izin per tabel atau fungsi secara eksplisit. Aktifkan RLS pada setiap tabel pribadi dan gunakan `slb.uid()` dalam USING serta WITH CHECK. Fungsi ini menghasilkan NULL untuk API key aplikasi. [Contoh catatan](examples/notes.sql) mencakup pembacaan, penulisan dan RPC note_count. [Contoh POS](examples/pos.sql) tetap khusus role aplikasi.
+
+Skema privat slb_auth menyimpan akun, hash Argon2id v1 (19 MiB, dua iterasi, paralelisme satu, salt acak 16 byte), sesi, digest SHA-256 refresh token dan kunci penandatanganan acak untuk proses yang berbagi database. Lindungi cadangan database seperti kredensial server. Akun Core terpisah dari akun Studio Node. Verifikasi email dan pemulihan kata sandi belum tersedia.
 
 ## Prototipe Node dan Studio 0.0.1
 

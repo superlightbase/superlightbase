@@ -17,11 +17,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"superlightbase/internal/api"
+	"superlightbase/internal/auth"
 	"superlightbase/internal/config"
 	"superlightbase/migrations"
 )
 
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -49,8 +50,12 @@ func Run(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
+	sessions, err := auth.New(startup, db, cfg.APIKey)
+	if err != nil {
+		return err
+	}
 	cancel()
-	srv := &http.Server{Handler: routes(db, cfg.APIKey), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: routes(db, sessions), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	slog.Info("Core siap", "version", Version, "address", listener.Addr().String(), "migrations_applied", applied)
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
@@ -72,9 +77,10 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 }
 
-func routes(db *sql.DB, key string) http.Handler {
+func routes(db *sql.DB, sessions *auth.Service) http.Handler {
 	router := chi.NewRouter()
-	api.Mount(router, db, key)
+	sessions.Mount(router)
+	api.Mount(router, db, sessions)
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()

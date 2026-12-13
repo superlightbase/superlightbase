@@ -62,6 +62,7 @@ ready "$1"
 ready "$2"
 psql -Xq "$SLB_DATABASE_URL" -f "$root/scripts/enable-api.sql"
 psql -Xq "$SLB_DATABASE_URL" -f "$root/examples/pos.sql"
+psql -Xq "$SLB_DATABASE_URL" -f "$root/examples/notes.sql"
 psql -Xq "$SLB_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE slb_api.private_table(id integer PRIMARY KEY);
 GRANT SELECT ON slb_api.private_table TO PUBLIC;
@@ -73,6 +74,7 @@ INSERT INTO slb_api.inventory VALUES (1,1,2),(2,1,5);
 CREATE FUNCTION slb_api.private_func(jsonb) RETURNS jsonb LANGUAGE sql AS 'SELECT $1';
 SQL
 python3 "$root/scripts/test-api.py" "$1"
+python3 "$root/scripts/test-auth.py" "$1" "$2"
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
 curl -fsS --noproxy '*' "http://127.0.0.1:$1/metrics" | grep '"db_max":10'
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM public.slb_migrations WHERE version_id=1 AND is_applied')" = 1
