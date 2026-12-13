@@ -55,7 +55,7 @@ func (m *monitor) run(ctx context.Context) {
 	}
 }
 
-func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Service) {
+func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Service, logs *requestLog) {
 	assets, _ := fs.Sub(studioFS, "dist")
 	files := http.FileServer(http.FS(assets))
 	router.Group(func(r chi.Router) {
@@ -75,7 +75,7 @@ func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Servi
 				next.ServeHTTP(w, r)
 			})
 		})
-		sessions.MountAdmin(r)
+		sessions.MountAdmin(r, logs.serve)
 		r.Get("/", files.ServeHTTP)
 		r.Get("/assets/*", files.ServeHTTP)
 		r.Get("/studio/live", func(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,7 @@ import { Dialog, t, english } from "./common";
 import "./admin.css";
 
 import Schema from "./Schema";
+import Logs from "./Logs";
 const command = "./bin/slb admin-token";
 const date = (value) =>
   new Date(value).toLocaleString(english ? "en-GB" : "id-ID", {
@@ -30,7 +31,7 @@ const expired = t(
   "Invalid or expired admin token. Generate a new token.",
 );
 
-function Unlock({ busy, unlock, schema }) {
+function Unlock({ busy, unlock, schema, logs }) {
   const [copied, copy] = useState(false);
   return (
     <section className="card unlock">
@@ -40,15 +41,20 @@ function Unlock({ busy, unlock, schema }) {
         </div>
         <h2>{t("Akses administrator", "Administrator access")}</h2>
         <p>
-          {schema
+          {logs
             ? t(
-                "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
+                "Lihat riwayat permintaan API dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                "View API request history with an admin token. Run this command in your project directory. Tokens last 15 minutes.",
               )
-            : t(
-                "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
-                "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
-              )}
+            : schema
+              ? t(
+                  "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                  "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
+                )
+              : t(
+                  "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
+                  "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
+                )}
         </p>
         <div className="command">
           <code>{command}</code>
@@ -99,7 +105,13 @@ function Unlock({ busy, unlock, schema }) {
   );
 }
 
-export default function Admin({ info, refresh, refreshRef, schema = false }) {
+export default function Admin({
+  info,
+  refresh,
+  refreshRef,
+  schema = false,
+  logs = false,
+}) {
   const [manager, show] = useState(null),
     [busy, wait] = useState(false),
     [error, report] = useState(""),
@@ -164,9 +176,11 @@ export default function Admin({ info, refresh, refreshRef, schema = false }) {
   }
   async function list(valid, query = "", offset = 0, key = token.current) {
     const { data, ttl } = await api(
-      schema
-        ? "schema"
-        : "users?" + new URLSearchParams({ search: query, offset }),
+      logs
+        ? "logs?after=" + (manager?.entries[0]?.id || 0)
+        : schema
+          ? "schema"
+          : "users?" + new URLSearchParams({ search: query, offset }),
       "GET",
       null,
       key,
@@ -175,6 +189,10 @@ export default function Admin({ info, refresh, refreshRef, schema = false }) {
     token.current = key;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => clear(expired), ttl * 1000);
+    if (logs && !data.reset)
+      data.entries = data.entries
+        .concat(manager.entries)
+        .slice(0, data.capacity);
     show({ ...data, query, offset, until: Date.now() + ttl * 1000 });
   }
   const reload = (valid) => list(valid, manager.query, manager.offset);
@@ -262,18 +280,27 @@ export default function Admin({ info, refresh, refreshRef, schema = false }) {
       </button>
     </>
   );
-  if (schema)
+  if (schema || logs)
     return (
       <div className="admin">
         {!manager ? (
           <>
             {error && <p role="alert">{error}</p>}
             <Unlock
-              schema
+              schema={schema}
+              logs={logs}
               busy={busy}
               unlock={(key) => perform((valid) => list(valid, "", 0, key))}
             />
           </>
+        ) : logs ? (
+          <Logs
+            manager={manager}
+            controls={controls}
+            error={error}
+            busy={busy}
+            poll={() => perform(reload)}
+          />
         ) : (
           <Schema
             {...{

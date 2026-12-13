@@ -56,6 +56,26 @@ assert call(sessions, key) == []
 login = call(auth+"login", body=creds, server=replica)
 jwt = login["access_token"]
 call(accounts, jwt, status=401)
+logs = admin + "logs"
+for denied in ("", app, jwt):
+    call(logs, denied, status=401)
+call("rest/v1/products?name=eq.hidden_query", app)
+call("studio/query", app, {"sql":"SELECT name FROM products WHERE name='hidden_sql'"})
+snapshot = call(logs, key)
+assert snapshot["capacity"] == 500 and len(snapshot["entries"]) <= 500
+encoded = json.dumps(snapshot)
+for secret in [key, app, jwt, creds["password"], creds["email"], "hidden_query", "hidden_sql", user["id"]]:
+    assert secret not in encoded
+latest = snapshot["entries"][0]
+assert latest["route"] == "/studio/query" and latest["status"] == 200
+assert set(latest) == {"id","method","status","duration_us","route","time"}
+cursor = logs+"?after="+str(latest["id"])
+assert call(cursor, key)["entries"] == []
+call("rest/v1/products", "", status=401)
+delta = call(cursor, key)
+assert not delta["reset"] and len(delta["entries"]) == 1
+assert delta["entries"][0]["route"] == "/rest/v1/{table}" and delta["entries"][0]["status"] == 401
+print("Admin log isolation, redaction and polling passed")
 
 schema = admin + "schema"
 pk = dict(name="id", type="bigint", primary=True, auto=True)

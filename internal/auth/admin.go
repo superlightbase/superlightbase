@@ -68,7 +68,7 @@ func (s *Service) accounts(ctx context.Context, search string, offset int) ([]ac
 	return list, rows.Err()
 }
 
-func (s *Service) MountAdmin(router chi.Router) {
+func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc) {
 	limit := rate.NewLimiter(1, 10)
 	router.Route("/studio/admin", func(r chi.Router) {
 		r.Use(func(next http.Handler) http.Handler {
@@ -96,6 +96,7 @@ func (s *Service) MountAdmin(router chi.Router) {
 			})
 		})
 		schema.Mount(r, s.db)
+		r.Get("/logs", logs)
 		r.Delete("/token", func(w http.ResponseWriter, r *http.Request) {
 			digest := sha256.Sum256([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))
 			_, err := s.db.ExecContext(r.Context(), "DELETE FROM slb_auth.studio_admin_tokens WHERE digest=$1", digest[:])

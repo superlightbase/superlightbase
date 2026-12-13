@@ -29,6 +29,7 @@ import {
   Layers,
   Plug,
   Terminal,
+  ScrollText,
   Workflow as SchemaIcon,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
@@ -49,6 +50,7 @@ const pages = {
   sql: [t("Editor SQL", "SQL Editor"), Terminal],
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
+  logs: ["Log Explorer", ScrollText],
   docs: [t("Dokumentasi API", "API docs"), BookOpen],
   settings: [t("Pengaturan", "Settings"), Settings],
 };
@@ -450,10 +452,11 @@ function App() {
                   />
                 </>
               )}
-              {(page === "auth" || page === "schema") && (
+              {(page === "auth" || page === "schema" || page === "logs") && (
                 <Admin
                   key={page}
                   schema={page === "schema"}
+                  logs={page === "logs"}
                   info={info}
                   refresh={refresh}
                   refreshRef={adminRefresh}

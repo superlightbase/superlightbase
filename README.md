@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.4.5
+## Core Go 0.4.6
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -24,6 +24,16 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 - Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
 - Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
+
+### Log Explorer
+
+Buka [Log Explorer](http://127.0.0.1:8090/#logs) dan masukkan token dari `./bin/slb admin-token`. Daftar diperbarui setiap tiga detik selama tab terlihat. **Jeda** menghentikan pembaruan tampilan. Core tetap merekam permintaan. Memilih halaman lain menjeda tampilan dan membuka detail menjeda pembaruan selama dialog terbuka. **Lanjutkan** kembali ke halaman pertama. **Kunci** mencabut token admin.
+
+- Setiap proses menyimpan hingga 500 permintaan terakhir di memori dengan urutan penyelesaian terbaru dahulu. Riwayat hilang saat proses berhenti. Tidak ada tabel log atau berkas log tambahan.
+- Cakupan meliputi REST, Auth, Editor SQL, operasi admin dan respons HTTP 5xx. Permintaan rutin yang berhasil untuk kesehatan, metrik dan pembacaan log sendiri tidak memenuhi daftar. Jika PostgreSQL terputus, pemeriksaan token admin memerlukan koneksi yang pulih sebelum log baru bisa dibaca.
+- Waktu lokal menunjukkan awal permintaan. Durasi mencakup penanganan di Core. P95 adalah persentil ke-95 dari durasi seluruh entri yang cocok dengan filter, termasuk halaman lain.
+- Log memuat ID entri, waktu, metode, pola rute, status dan durasi dalam mikrodetik. Nilai parameter, nama tabel dinamis, header, isi permintaan dan respons, SQL serta pesan galat internal tidak disimpan. Detail memberi arti status HTTP dan saran pemeriksaan umum.
+- GET /studio/admin/logs mengembalikan entries, capacity dan reset. Gunakan after dengan ID terbaru untuk mengambil perubahan. Jika ID sudah keluar dari riwayat, reset bernilai true dan klien perlu mengganti daftar lokal.
 
 ### Pengelola skema
 
