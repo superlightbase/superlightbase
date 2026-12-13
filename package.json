@@ -1,8 +1,17 @@
 {
-  "name":"superlightbase",
-  "version":"0.0.1",
-  "type":"module",
-  "private":true,
-  "engines":{"node":">=22.18"},
-  "scripts":{"start":"node start.js","test":"node --test test.js","bench":"node bench.js"}
+  "name": "superlightbase",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node start.js",
+    "test": "node --test test.js",
+    "bench": "node bench.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
 }

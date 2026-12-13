@@ -1,14 +1,56 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {database} from './db.js'
-import {client} from './fixture.js'
+import {randomUUID} from 'node:crypto'
+import {once} from 'node:events'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-const dir=mkdtempSync(join(tmpdir(),'slb-test-'))
-const file=join(dir,'test.db')
-let db=await database(null,file)
-let call=client(db)
+import {Duplex} from 'node:stream'
+import {database} from './db.js'
+import {client} from './fixture.js'
+import {makeServer} from './server.js'
+
+const postgresUrl = process.env.SLB_TEST_DATABASE_URL
+const engine = postgresUrl ? 'PostgreSQL' : 'SQLite'
+let openDatabase, cleanup, db, call
+
+test.before(async () => {
+  if (postgresUrl) {
+    const {Client} = await import('pg')
+    const schema = 'slb_test_' + randomUUID().replaceAll('-', '')
+    const url = new URL(postgresUrl)
+    const options = url.searchParams.get('options') ?? ''
+    url.searchParams.set('options', (options + ' -c search_path=' + schema).trim())
+
+    const control = new Client({connectionString:postgresUrl, connectionTimeoutMillis:5000})
+    cleanup = () => control.end()
+    await control.connect()
+    await control.query('CREATE SCHEMA ' + schema)
+    cleanup = async () => {
+      try {
+        await control.query('DROP SCHEMA ' + schema + ' CASCADE')
+      } finally {
+        await control.end()
+      }
+    }
+    openDatabase = () => database(url.toString())
+  } else {
+    const dir = mkdtempSync(join(tmpdir(), 'slb-test-'))
+    cleanup = () => rmSync(dir, {recursive:true})
+    openDatabase = () => database(null, join(dir, 'test.db'))
+  }
+  db = await openDatabase()
+  call = client(db)
+})
+
+test.after(async () => {
+  try {
+    await db?.close()
+  } finally {
+    await cleanup?.()
+  }
+})
+
 const user={email:'a@example.com',password:'twelve-or-more'}
 const path='/collections/produk/records'
 const post=(p,d,t)=>call(p,'POST',d,t)
@@ -46,8 +88,10 @@ test('isolation with identical collection names',async()=>{
   assert.equal((await get(id,a)).body.data.stock,12)
 })
 test('restart, delete and pagination',async()=>{
-  await db.close()
-  db=await database(null,file)
+  const previous = db
+  db = undefined
+  await previous.close()
+  db = await openDatabase()
   call=client(db)
   assert.equal((await get(id,a)).body.data.stock,12)
   assert.equal((await call(id,'DELETE',undefined,a)).status,200)
@@ -62,12 +106,7 @@ test('logout and session expiry',async()=>{
   await db.query('UPDATE slb_sessions SET expires=0')
   assert.equal((await get(path,b)).status,401)
 })
-test.after(async()=>{await db.close();rmSync(dir,{recursive:true})})
-
-import {makeServer} from './server.js'
-import {Duplex} from 'node:stream'
-import {once} from 'node:events'
-test('HTTP parser, Studio, health, origin checks and login via memory stream',async()=>{
+test(`HTTP parser, Studio, health, origin checks and login using ${engine}`,async()=>{
   const server=makeServer(db)
   async function http(path,body='',origin='http://localhost:8080'){
     let output=''
@@ -81,7 +120,7 @@ test('HTTP parser, Studio, health, origin checks and login via memory stream',as
   }
   assert.match(await http('/'),/Superlightbase Studio/)
   assert.match(await http('/app.js'),/text\/javascript/)
-  assert.match(await http('/health'),/SQLite/)
+  assert.match(await http('/health'),new RegExp(engine))
   assert.match(await http('/health','','http://other.local'),/403 Forbidden/)
   assert.match(await http('/auth/login',JSON.stringify(user)),/"token"/)
 })

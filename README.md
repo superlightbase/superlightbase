@@ -1,6 +1,6 @@
 # Superlightbase 0.0.1
 
-Prototipe BaaS lokal untuk data percobaan. Kode mandiri, belum memakai fork. Studio memakai HTML, CSS dan JavaScript tanpa build. SQLite bawaan Node menyimpan koleksi dokumen JSON dalam empat tabel internal.
+Prototipe BaaS lokal untuk data percobaan. Kode mandiri, belum memakai fork. Studio memakai HTML, CSS dan JavaScript tanpa build. Koleksi dokumen JSON disimpan di SQLite secara default. PostgreSQL juga tersedia sebagai pilihan penyimpanan.
 
 ## Mulai
 
@@ -27,9 +27,25 @@ Kirim Content-Type application/json dan objek maksimal 64 KiB untuk POST/PUT. Se
 | POST | /collections/produk/records | {"nama":"Kopi","stok":10} |
 | GET, PUT atau DELETE | /collections/produk/records/{id} | PUT mengganti seluruh objek |
 
-## PostgreSQL eksperimental
+## PostgreSQL lokal
 
-Gunakan database percobaan kosong khusus proyek ini. Akun database memerlukan hak membuat tabel dan indeks. Pasang driver dengan `npm install --no-save pg@8`, isi SLB_DATABASE_URL melalui pengelola rahasia, lalu jalankan npm start. Server membuat tabel slb_* saat startup. Tidak ada migrasi data otomatis dari SQLite. Adapter ini belum diuji pada PostgreSQL. npm test dan npm run bench selalu memakai SQLite sementara.
+Gunakan database percobaan khusus proyek ini. Contoh berikut memakai PostgreSQL lokal dengan akun macOS yang sudah memiliki akses ke server. Port 8081 memungkinkan Studio PostgreSQL dibuka bersamaan dengan Studio SQLite di port 8080.
+
+```sh
+npm ci
+createdb -h 127.0.0.1 superlightbase_dev
+SLB_DATABASE_URL=postgresql://127.0.0.1:5432/superlightbase_dev PORT=8081 npm start
+```
+
+Buka http://127.0.0.1:8081. Endpoint `/health` menampilkan mesin database yang aktif. Akun database perlu hak membuat tabel dan indeks. Server membuat tabel `slb_*` dalam satu transaksi saat startup. Data SQLite tetap tersimpan di `data/slb.db`. Saat pertama dijalankan pada database PostgreSQL baru, buat akun Studio dan koleksi untuk database tersebut.
+
+Untuk mengulang rangkaian tes pada PostgreSQL, gunakan akun database dengan hak membuat skema di database percobaan.
+
+```sh
+SLB_TEST_DATABASE_URL=postgresql://127.0.0.1:5432/superlightbase_dev npm test
+```
+
+Tes PostgreSQL membuat skema unik dan menghapusnya setelah selesai. `npm test` tanpa variabel tersebut memakai SQLite sementara. `npm run bench` memakai SQLite sementara.
 
 ## Pengujian dan keputusan berikutnya
 
@@ -41,4 +57,4 @@ Sebelum menetapkan fondasi Go, tinjau lisensi, dependensi, migrasi dan aktivitas
 
 ## Batas penggunaan
 
-Hanya untuk localhost dan data sintetis. Pendaftaran terbuka untuk proses lokal. Pembatasan akses memakai filter pemilik pada aplikasi. Belum ada RLS PostgreSQL, rate limit, verifikasi email, penyimpanan file, realtime, SDK, atau pemulihan otomatis. Jangan membuka port ke internet. Uji HTTP menggunakan stream memori. Pengujian browser, Raspberry Pi, koneksi TCP dan PostgreSQL masih diperlukan sebelum tahap berikutnya.
+Hanya untuk localhost dan data sintetis. Pendaftaran terbuka untuk proses lokal. Pembatasan akses memakai filter pemilik pada aplikasi. Belum ada RLS PostgreSQL, rate limit, verifikasi email, penyimpanan file, realtime, SDK, atau pemulihan otomatis. Jangan membuka port ke internet. Rangkaian tes HTTP memakai stream memori. Pengujian browser dan Raspberry Pi masih diperlukan.
