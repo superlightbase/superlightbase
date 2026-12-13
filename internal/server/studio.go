@@ -121,6 +121,8 @@ func overview(ctx context.Context, db *sql.DB) (summary, error) {
 	}
 	rows, err := db.QueryContext(ctx, `SELECT c.relname,pg_total_relation_size(c.oid),
  (SELECT json_agg(json_build_object('name',attname,'type',format_type(atttypid,atttypmod),
+ 'primary',EXISTS(SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='p' AND attnum=ANY(k.conkey)),
+ 'nullable',NOT attnotnull,
  'generated',attgenerated<>'' OR attidentity<>'','optional',atthasdef OR NOT attnotnull) ORDER BY attnum) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped),
  c.relrowsecurity,bool_or(grantee=to_regrole('slb_api_user')) IS TRUE
  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

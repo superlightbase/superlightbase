@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.4.0
+## Core Go 0.4.1
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -22,7 +22,7 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 
 - Ringkasan lokal dapat dibaca tanpa login. Endpoint /studio/overview menampilkan nama dan ukuran database, versi, jumlah akun dan sesi, serta metadata kolom dan RLS tabel API dengan hak SELECT eksplisit. Jaga agar Core hanya diakses di komputer tepercaya. Jangan teruskan port ini ke jaringan publik.
 - Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
-- Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca dan menambahkan baris. Kolom opsional yang kosong menggunakan default database. Klik Kunci atau tinggalkan tabel untuk melepas kredensial. Halaman Autentikasi hanya menampilkan jumlah akun dan sesi serta rute API.
+- Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial. Halaman Autentikasi hanya menampilkan jumlah akun dan sesi serta rute API.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
 
 ### Database REST API

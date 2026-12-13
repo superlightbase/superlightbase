@@ -20,6 +20,8 @@ tables = {item["name"]: item for item in summary["tables"]}
 assert set(tables) == {"categories", "products", "notes", "inventory"}
 assert tables["notes"]["rls"] and not tables["notes"]["app"]
 assert tables["products"]["app"] and tables["products"]["columns"][0]["generated"]
+assert [c["name"] for c in tables["inventory"]["columns"] if c["primary"]] == ["store", "product"]
+assert [c["name"] for c in tables["products"]["columns"] if c["nullable"]] == ["category_id"]
 assert json.load(urlopen(base + "/studio/live", timeout=5))["history"][-1]["bytes"] > 0
 try:
     urlopen(Request(base + "/studio/overview", headers={"Host": "other.invalid"}), timeout=5)

@@ -1,3 +1,4 @@
+import { parseRows } from "./row";
 import React, { useRef, useEffect } from "react";
 import { X } from "lucide-react";
 export const english = localStorage.lang === "en";
@@ -24,7 +25,10 @@ export async function request(url, key, options = {}) {
       ...(options.body ? { "Content-Type": "application/json" } : {}),
     },
   });
-  const body = await res.json();
+  const body =
+    res.ok && url.startsWith("/rest/v1/") && !options.method
+      ? parseRows(await res.text())
+      : await res.json();
   if (!res.ok) throw Error(body.error || res.status);
   return body;
 }
@@ -38,7 +42,10 @@ export function Dialog({ close, title, children }) {
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       aria-label={title}
       onClick={(e) => {
         if (e.target === ref.current) close();
