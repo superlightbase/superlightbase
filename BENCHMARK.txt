@@ -1,0 +1,6 @@
+darwin arm64 v22.23.4 SQLite WAL • in-process • ms • 1000 per method
+POST p50=0.069 p95=0.139 p99=0.214
+GET p50=0.030 p95=0.042 p99=0.160
+PUT p50=0.038 p95=0.053 p99=0.171
+DELETE p50=0.061 p95=0.128 p99=0.209
+Peak RSS MiB 88.8

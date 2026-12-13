@@ -1,0 +1,23 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Superlightbase Studio</title><link rel="stylesheet" href="/style.css">
+<header><b><i>ϟ</i> Superlightbase</b><span>Studio</span><small id="engine">Menghubungkan…</small></header>
+<main>
+<form id="login" class="card">
+<small>STUDIO LOKAL &nbsp; / &nbsp; 0.0.1</small>
+<h1>Ruang data</h1><p>Masuk atau buat akun lokal untuk mengelola koleksi.</p>
+<label>Email<input id="email" type="email" required autocomplete="username" placeholder="nama@example.com"></label>
+<label>Kata sandi<input id="password" type="password" required minlength="12" maxlength="256" placeholder="Minimal 12 karakter"></label>
+<div><button value="login">Masuk</button> <button value="signup" class="plain">Buat akun</button></div>
+</form>
+<section id="workspace" hidden>
+<nav><strong id="account"></strong><button id="logout" class="plain">Keluar</button></nav>
+<div class="layout">
+<aside><small>KOLEKSI</small><form id="add"><input id="name" aria-label="Nama koleksi" required placeholder="produk" maxlength="48"><button aria-label="Buat koleksi">+</button></form><div id="names"></div></aside>
+<article><nav><h2 id="title">Buat koleksi pertama</h2><button id="create" hidden>+ Data</button></nav>
+<p id="hint">Masukkan nama koleksi lalu tekan +.</p>
+<div id="rows"></div><nav><button class="plain" id="prev" hidden>← Sebelumnya</button><button class="plain" id="next" hidden>Berikutnya →</button></nav>
+</article></div></section>
+<dialog id="modal"><form id="editor"><h2 id="heading"></h2><label>Objek JSON<textarea id="body" required spellcheck="false"></textarea></label>
+<nav><button type="button" id="cancel" class="plain">Batal</button><button>Simpan</button></nav><p role="alert" id="invalid"></p></form></dialog>
+<p role="alert" id="notice"></p></main>
+<script type="module" src="/app.js"></script></html>

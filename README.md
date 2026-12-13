@@ -1,0 +1,44 @@
+# Superlightbase 0.0.1
+
+Prototipe BaaS lokal untuk data percobaan. Kode mandiri, belum memakai fork. Studio memakai HTML, CSS dan JavaScript tanpa build. SQLite bawaan Node menyimpan koleksi dokumen JSON dalam empat tabel internal.
+
+## Mulai
+
+Gunakan Node 22.18+ (diuji pada 22.23.4). Jalankan dari direktori ini.
+
+    npm test
+    npm start
+
+Buka http://127.0.0.1:8080 lalu isi email dan kata sandi percobaan minimal 12 karakter. Klik **Buat akun**, ketik **produk** dan tekan **+**. Pilih **+ Data** untuk menyimpan contoh kopi susu. Edit stok, keluar dan masuk kembali untuk memeriksa perubahan. Muat ulang halaman memerlukan login karena token hanya disimpan di memori browser. Gunakan Ctrl+C untuk berhenti. Jika port terpakai, jalankan `PORT=8090 npm start`.
+
+SQLite tidak perlu npm install. Peringatan eksperimental node:sqlite bisa muncul. Data ada di data/slb.db. Untuk salinan lokal, hentikan proses dahulu lalu salin seluruh folder data ke lokasi privat. Jangan masukkan folder tersebut ke Git.
+
+## API
+
+Kirim Content-Type application/json dan objek maksimal 64 KiB untuk POST/PUT. Setelah login pakai Authorization: Bearer <token>. Token berlaku 24 jam. Keluar mencabut sesi aktif.
+
+| Metode | Jalur | Isi |
+|---|---|---|
+| GET | /health | Versi dan mesin database |
+| POST | /auth/signup atau /auth/login | {"email":"tes@example.com","password":"contoh-lokal-123"} |
+| POST | /auth/logout | {} |
+| GET atau POST | /collections | Daftar atau buat dengan {"name":"produk"} |
+| GET | /collections/produk/records?offset=0 | 50 data per halaman, items dan more |
+| POST | /collections/produk/records | {"nama":"Kopi","stok":10} |
+| GET, PUT atau DELETE | /collections/produk/records/{id} | PUT mengganti seluruh objek |
+
+## PostgreSQL eksperimental
+
+Gunakan database percobaan kosong khusus proyek ini. Akun database memerlukan hak membuat tabel dan indeks. Pasang driver dengan `npm install --no-save pg@8`, isi SLB_DATABASE_URL melalui pengelola rahasia, lalu jalankan npm start. Server membuat tabel slb_* saat startup. Tidak ada migrasi data otomatis dari SQLite. Adapter ini belum diuji pada PostgreSQL. npm test dan npm run bench selalu memakai SQLite sementara.
+
+## Pengujian dan keputusan berikutnya
+
+Jalankan npm run bench. BENCHMARK.txt berisi satu pengukuran Mac ARM64. Uji berurutan dengan 50 siklus pemanasan dan 1.000 siklus terukur. Setiap siklus membuat, membaca, mengganti dan menghapus satu dokumen. Waktu mencakup handler serta SQLite WAL, tanpa jaringan, login atau rendering. Peak RSS mencakup runtime Node dan beban uji. Nilai ini tidak mewakili RAM idle atau kapasitas server.
+
+Jalankan sh candidates.sh di mesin dengan akses GitHub untuk mengambil snapshot Git tanpa checkout, menampilkan SHA, tanggal dan nama file lisensi. Snapshot GitHub PocketBase adalah arsip. Periksa pembaruan upstream secara terpisah. Skrip tidak membangun atau menjalankan kode kandidat.
+
+Sebelum menetapkan fondasi Go, tinjau lisensi, dependensi, migrasi dan aktivitas pemeliharaan. Bandingkan StaticBackend dan PocketBase sebagai BaaS, lalu pREST dan PostgREST sebagai lapisan API. Gunakan perangkat Pi 4 8 GB dan SSD yang sama, 10.000 baris awal, beban HTTP yang sama, 1/10/50 klien, 3 pengulangan. Catat median RSS seluruh layanan, CPU, galat, p95/p99 dan waktu startup. Tandai fitur yang tidak didukung terpisah. Belum ada hasil perbandingan.
+
+## Batas penggunaan
+
+Hanya untuk localhost dan data sintetis. Pendaftaran terbuka untuk proses lokal. Pembatasan akses memakai filter pemilik pada aplikasi. Belum ada RLS PostgreSQL, rate limit, verifikasi email, penyimpanan file, realtime, SDK, atau pemulihan otomatis. Jangan membuka port ke internet. Uji HTTP menggunakan stream memori. Pengujian browser, Raspberry Pi, koneksi TCP dan PostgreSQL masih diperlukan sebelum tahap berikutnya.

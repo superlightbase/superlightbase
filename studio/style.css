@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+:root{font:15px/1.5 system-ui;color:#182c32;background:#f3f6f5;--line:#dce5e2;--green:#006c54}
+body,h1,h2{margin:0}
+header,nav,#add,.row{display:flex;align-items:center;gap:12px;justify-content:space-between}
+header{background:#102b30;color:white;padding:18px 5%;justify-content:start}
+header b{font-size:18px;letter-spacing:-.5px}
+i{display:inline-grid;place-items:center;background:#80efbc;border-radius:8px;color:#102b30;font: bold 22px system-ui;width:32px;height:32px;margin-right:5px}
+header span{opacity:.65;border-left:1px solid #486065;padding-left:12px}
+header small{margin-left:auto;color:#80efbc}
+main{width:min(1100px,92%);margin:36px auto}
+.card,dialog,.layout{background:white;border-radius:16px;border:1px solid var(--line);box-shadow:0 8px 30px #193d3610;overflow:hidden}
+.card,dialog{width:min(430px,100%);padding:32px;margin:9vh auto}
+h1{font-size:34px;letter-spacing:-1.5px;margin-top:14px}
+p{color:#586f70}small{color:var(--green);font-weight:700;letter-spacing:1px}
+label{display:block;margin:20px 0;font-weight:550}
+input,textarea,button{font:inherit;padding:10px 13px;border-radius:8px}
+input,textarea{width:100%;border:1px solid #cddad7;display:block;min-width:0}
+label input,textarea{margin-top:6px}
+button{background:var(--green);color:white;cursor:pointer;border:1px solid transparent;font-weight:600}
+.plain{background:white;border-color:var(--line);color:#294541}
+button:hover{filter:brightness(.92)}
+.layout{display:grid;grid-template-columns:235px minmax(0,1fr);margin-top:24px;min-height:55vh}
+aside,article{padding:22px;min-width:0}
+aside{border-right:1px solid var(--line);background:#fafffd}
+#add{margin:14px 0}
+#names button{display:block;width:100%;text-align:left;margin-bottom:4px}
+.row{padding:14px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+code{flex:1;min-width:130px}
+code,button,h2,strong{overflow-wrap:anywhere}
+textarea{font:14px/1.65 monospace;min-height:220px}
+dialog::backdrop{background:#0f282e75}
+[role=alert]{color:#ab302d;text-align:center}
+@media(max-width:680px){.layout{display:block}header span{display:none}aside{border-bottom:1px solid var(--line)}.card{padding:22px}}
