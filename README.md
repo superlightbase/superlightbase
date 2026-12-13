@@ -1,4 +1,22 @@
-# Superlightbase 0.0.1
+# Superlightbase
+
+## Core Go 0.1.0
+
+Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5 dan PostgreSQL aktif.
+
+```sh
+sh scripts/build-core.sh
+createdb -h 127.0.0.1 superlightbase_core
+./bin/slb init
+```
+
+Jalankan `./bin/slb start` dari direktori yang memuat `slb.json`. Gunakan `--config lokasi.json` untuk berkas lain. Perintah init membuat konfigurasi privat dan menolak penimpaan. Nilai awal mencakup port 8090, max_connections 10 dan database_url PostgreSQL lokal. Variabel SLB_DATABASE_URL dan SLB_PORT mengesampingkan nilai berkas. Simpan kredensial di lingkungan proses. Prototipe Node juga membaca SLB_DATABASE_URL, jadi atur per proses jika menjalankan keduanya.
+
+Saat start, Core mengunci migrasi, mencatat versi di public.slb_migrations dan membuat skema slb. Akun perlu hak membuat skema dan tabel. Server hanya menerima koneksi dari 127.0.0.1. Periksa status melalui `curl http://127.0.0.1:8090/health` (200 siap, 503 jika PostgreSQL terputus). `/metrics` memberi JSON berisi heap Go dalam byte, CPU kumulatif dalam detik, goroutine dan statistik pool. Log JSON dikirim ke stderr. Ctrl+C atau SIGTERM memberi waktu hingga delapan detik untuk menuntaskan permintaan.
+
+Build menghasilkan CLI lokal dan dua executable Linux (ARM64 dan AMD64) beserta SHA256SUMS di bin/. Jalankan `sh scripts/test-core.sh` untuk uji integrasi dengan klaster sementara, menggunakan Python 3, curl dan alat PostgreSQL dalam PATH. Kode CLI ada di cmd/slb, konfigurasi dan server di internal/, SQL tertanam di migrations/. Uji [POS](benchmarks/pos/README.md) dan [performa Pi](benchmarks/pi/README.md) memakai prototipe eksperimen terpisah.
+
+## Prototipe Node dan Studio 0.0.1
 
 Prototipe BaaS lokal untuk data percobaan. Kode mandiri, belum memakai fork. Studio memakai HTML, CSS dan JavaScript tanpa build. Koleksi dokumen JSON disimpan di SQLite secara default. PostgreSQL juga tersedia sebagai pilihan penyimpanan.
 

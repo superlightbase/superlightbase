@@ -3,3 +3,6 @@ data/
 .env*
 *.db*
 research/
+/bin/
+slb.json
+.slb-init-*

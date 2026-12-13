@@ -1,0 +1,105 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"runtime"
+	"syscall"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	"superlightbase/internal/config"
+	"superlightbase/migrations"
+)
+
+const Version = "0.1.0"
+
+func Run(ctx context.Context, cfg config.Config) error {
+	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
+	if err != nil || pg.Database == "" {
+		return errors.New("periksa SLB_DATABASE_URL dan nama database PostgreSQL")
+	}
+	pg.RuntimeParams["application_name"] = "superlightbase-core"
+	pg.RuntimeParams["search_path"] = "pg_catalog,public"
+	db := stdlib.OpenDB(*pg)
+	db.SetMaxOpenConns(cfg.MaxConnections)
+	db.SetMaxIdleConns(cfg.MaxConnections)
+	db.SetConnMaxIdleTime(5 * time.Minute)
+	defer db.Close()
+	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", cfg.Port))
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	startup, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if err = db.PingContext(startup); err != nil {
+		return errors.New("koneksi PostgreSQL gagal, periksa server, database dan kredensial")
+	}
+	applied, err := migrations.Apply(startup, db)
+	if err != nil {
+		return err
+	}
+	cancel()
+	srv := &http.Server{Handler: routes(db), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}
+	slog.Info("Core siap", "version", Version, "address", listener.Addr().String(), "migrations_applied", applied)
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(listener) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		shutdown, stop := context.WithTimeout(context.Background(), 8*time.Second)
+		defer stop()
+		if err := srv.Shutdown(shutdown); err != nil {
+			srv.Close()
+			return err
+		}
+		if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		slog.Info("Core berhenti")
+		return nil
+	}
+}
+
+func routes(db *sql.DB) http.Handler {
+	router := chi.NewRouter()
+	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if db.PingContext(ctx) != nil {
+			slog.Warn("PostgreSQL tidak tersedia")
+			respond(w, 503, map[string]string{"status": "unavailable", "version": Version})
+			return
+		}
+		respond(w, 200, map[string]string{"status": "ok", "database": "PostgreSQL", "version": Version})
+	})
+	router.Get("/metrics", func(w http.ResponseWriter, r *http.Request) {
+		var mem runtime.MemStats
+		runtime.ReadMemStats(&mem)
+		pool := db.Stats()
+		metrics := map[string]any{"heap_bytes": mem.HeapAlloc, "goroutines": runtime.NumGoroutine(), "db_open": pool.OpenConnections, "db_in_use": pool.InUse, "db_max": pool.MaxOpenConnections}
+		var usage syscall.Rusage
+		if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) == nil {
+			metrics["cpu_seconds_total"] = float64(usage.Utime.Nano()+usage.Stime.Nano()) / 1e9
+		}
+		respond(w, 200, metrics)
+	})
+	return router
+}
+
+func respond(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(body)
+}
