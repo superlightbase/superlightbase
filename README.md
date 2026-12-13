@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.1.0
+## Core Go 0.2.0
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5 dan PostgreSQL aktif.
 
@@ -15,6 +15,41 @@ Jalankan `./bin/slb start` dari direktori yang memuat `slb.json`. Gunakan `--con
 Saat start, Core mengunci migrasi, mencatat versi di public.slb_migrations dan membuat skema slb. Akun perlu hak membuat skema dan tabel. Server hanya menerima koneksi dari 127.0.0.1. Periksa status melalui `curl http://127.0.0.1:8090/health` (200 siap, 503 jika PostgreSQL terputus). `/metrics` memberi JSON berisi heap Go dalam byte, CPU kumulatif dalam detik, goroutine dan statistik pool. Log JSON dikirim ke stderr. Ctrl+C atau SIGTERM memberi waktu hingga delapan detik untuk menuntaskan permintaan.
 
 Build menghasilkan CLI lokal dan dua executable Linux (ARM64 dan AMD64) beserta SHA256SUMS di bin/. Jalankan `sh scripts/test-core.sh` untuk uji integrasi dengan klaster sementara, menggunakan Python 3, curl dan alat PostgreSQL dalam PATH. Kode CLI ada di cmd/slb, konfigurasi dan server di internal/, SQL tertanam di migrations/. Uji [POS](benchmarks/pos/README.md) dan [performa Pi](benchmarks/pi/README.md) memakai prototipe eksperimen terpisah.
+
+### Database REST API
+
+Setelah Core pertama kali menerapkan migrasi, jalankan perintah berikut di terminal kedua dengan akun administrator pengembangan yang juga menjalankan migrasi. Skrip pertama menyiapkan role PostgreSQL tingkat klaster `slb_api_user` (NOLOGIN) dan memberi akun tersebut hak beralih role. Skrip kedua memasang contoh POS kosong sekali saja.
+
+```sh
+psql -X -h 127.0.0.1 -d superlightbase_core -f scripts/enable-api.sql
+psql -X -h 127.0.0.1 -d superlightbase_core -f examples/pos.sql
+```
+
+Core membaca kunci dari `api_key` dalam `slb.json` saat mulai. Versi 0.2 menghasilkan kunci acak saat init. Untuk konfigurasi lama, isi api_key dengan nilai acak minimal 24 karakter atau set `SLB_API_KEY` sebelum start. Variabel lingkungan menang saat keduanya ada. Tanpa kunci, REST merespons 401. Kunci ini untuk satu aplikasi tepercaya lokal. Semua pemegang kunci memakai role yang sama.
+
+Contoh berikut memakai konfigurasi lokal default dan mencetak status stok. Jalankan dari root proyek.
+
+```sh
+export SLB_API_KEY="$(python3 -c 'import json; print(json.load(open("slb.json"))["api_key"])')"
+base=http://127.0.0.1:8090/rest/v1
+curl -fsS -H "Authorization: Bearer $SLB_API_KEY" "$base/products?stock=gte.0&order=name.asc&limit=10&offset=0&include=categories"
+```
+
+Gunakan header Authorization yang sama pada semua operasi. Isi POST dan PATCH berupa satu objek JSON dengan Content-Type application/json, maksimum 64 KiB.
+
+| Operasi | Jalur relatif terhadap /rest/v1 | Isi |
+|---|---|---|
+| Buat produk | POST /products | `{"name":"Kopi","stock":10}` |
+| Baca produk | GET /products?id=eq.1 | Hasil berupa array |
+| Ubah stok | PATCH /products?id=eq.1 | `{"stock":12}` |
+| Hapus produk tanpa transaksi | DELETE /products?id=eq.1 | Mengembalikan baris yang dihapus |
+| Penjualan atomik | POST /rpc/sell | `{"product_id":1,"qty":2,"receipt":"POS-001"}` |
+
+Ganti 1 dengan ID hasil POST. RPC sell mengembalikan sold, replay jika struk yang sama diulang, atau unavailable jika produk atau stok tidak tersedia. Perubahan isi struk lama memicu 409. Contoh ini memberi pemegang kunci akses edit stok langsung. Ledger slb.sales berada di luar skema REST.
+
+- Tabel ditemukan saat permintaan masuk dalam skema slb_api. Gunakan nama tabel dan fungsi berhuruf kecil, angka dan garis bawah, diawali huruf atau garis bawah. Tabel memerlukan primary key dan GRANT SELECT langsung ke slb_api_user. Berikan hak INSERT, UPDATE atau DELETE sesuai kebutuhan. Untuk kolom serial, berikan USAGE pada sequence terkait. Kolom identity dan generated ditentukan database. PATCH dan DELETE memerlukan filter eq pada seluruh komponen primary key.
+- Filter digabung dengan AND. Operator tersedia meliputi eq, neq, gt, gte, lt, lte, like, ilike, is.null dan not.is.null. Gunakan %25 untuk wildcard persen. GET mencadangkan nama parameter limit (default 50, maksimum 100), offset, order (misalnya stock.desc,name.asc) dan include. Primary key menjadi pengurutan akhir. Include menerima satu nama tabel induk dengan satu relasi foreign key yang jelas dan izin SELECT langsung.
+- RPC menerima satu argumen jsonb dan mengembalikan jsonb. Gunakan nama unik tanpa overload, cabut EXECUTE dari PUBLIC dan berikan EXECUTE langsung ke slb_api_user. Seluruh operasi per permintaan memakai transaksi dengan SET LOCAL ROLE. Lihat [contoh SQL](examples/pos.sql). Tes integrasi juga mencakup RLS dengan kebijakan contoh, izin role, kunci gabungan dan transaksi bersamaan.
 
 ## Prototipe Node dan Studio 0.0.1
 

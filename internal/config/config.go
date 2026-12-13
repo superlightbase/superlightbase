@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,10 +15,12 @@ type Config struct {
 	Port           int    `json:"port"`
 	MaxConnections int    `json:"max_connections"`
 	DatabaseURL    string `json:"database_url"`
+	APIKey         string `json:"api_key,omitempty"`
 }
 
 func Init(path string) error {
 	cfg := Config{Port: 8090, MaxConnections: 10, DatabaseURL: "postgresql://127.0.0.1:5432/superlightbase_core"}
+	cfg.APIKey = rand.Text()
 	// Publish a complete file atomically. A competing init cannot replace it.
 	f, err := os.CreateTemp(filepath.Dir(path), ".slb-init-*")
 	if err != nil {
@@ -66,6 +69,12 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.DatabaseURL == "" {
 		return cfg, errors.New("database_url wajib diisi")
+	}
+	if key, ok := os.LookupEnv("SLB_API_KEY"); ok {
+		cfg.APIKey = key
+	}
+	if cfg.APIKey != "" && len(cfg.APIKey) < 24 {
+		return cfg, errors.New("api_key minimal 24 karakter")
 	}
 	return cfg, nil
 }

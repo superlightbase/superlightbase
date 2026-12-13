@@ -1,0 +1,3 @@
+-- +goose Up
+CREATE SCHEMA slb_api;
+REVOKE ALL ON SCHEMA slb_api FROM PUBLIC;

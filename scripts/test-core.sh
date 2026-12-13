@@ -1,6 +1,8 @@
 #!/bin/sh
 # Run against a new PostgreSQL cluster isolated from the user's own databases.
 set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+unset SLB_API_KEY
 binary=${1:-bin/slb}
 case "$binary" in
     /*) ;;
@@ -58,6 +60,20 @@ ready(){
 }
 ready "$1"
 ready "$2"
+psql -Xq "$SLB_DATABASE_URL" -f "$root/scripts/enable-api.sql"
+psql -Xq "$SLB_DATABASE_URL" -f "$root/examples/pos.sql"
+psql -Xq "$SLB_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+CREATE TABLE slb_api.private_table(id integer PRIMARY KEY);
+GRANT SELECT ON slb_api.private_table TO PUBLIC;
+CREATE TABLE slb_api.inventory(store integer, product integer, qty integer, PRIMARY KEY(store,product));
+GRANT SELECT, INSERT, UPDATE ON slb_api.inventory TO slb_api_user;
+ALTER TABLE slb_api.inventory ENABLE ROW LEVEL SECURITY;
+CREATE POLICY store_filter ON slb_api.inventory USING (store=1);
+INSERT INTO slb_api.inventory VALUES (1,1,2),(2,1,5);
+CREATE FUNCTION slb_api.private_func(jsonb) RETURNS jsonb LANGUAGE sql AS 'SELECT $1';
+SQL
+python3 "$root/scripts/test-api.py" "$1"
+test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
 curl -fsS --noproxy '*' "http://127.0.0.1:$1/metrics" | grep '"db_max":10'
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM public.slb_migrations WHERE version_id=1 AND is_applied')" = 1
 test "$(psql -XAt "$SLB_DATABASE_URL" -c "SELECT to_regnamespace('slb')")" = slb

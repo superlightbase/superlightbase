@@ -7,6 +7,7 @@ import (
 )
 
 func TestInitAndOverrides(t *testing.T) {
+	t.Setenv("SLB_API_KEY", "")
 	path := filepath.Join(t.TempDir(), "slb.json")
 	t.Setenv("SLB_DATABASE_URL", "postgresql://localhost/example")
 	t.Setenv("SLB_PORT", "8101")
