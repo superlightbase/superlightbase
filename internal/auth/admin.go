@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/time/rate"
+	"superlightbase/internal/schema"
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -94,6 +95,7 @@ func (s *Service) MountAdmin(router chi.Router) {
 				next.ServeHTTP(w, r.WithContext(ctx))
 			})
 		})
+		schema.Mount(r, s.db)
 		r.Delete("/token", func(w http.ResponseWriter, r *http.Request) {
 			digest := sha256.Sum256([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))
 			_, err := s.db.ExecContext(r.Context(), "DELETE FROM slb_auth.studio_admin_tokens WHERE digest=$1", digest[:])

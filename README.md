@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.4.3
+## Core Go 0.4.4
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -25,9 +25,21 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 - Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
 
+### Pengelola skema
+
+Buka [Skema](http://127.0.0.1:8090/#schema) dan masukkan token dari `./bin/slb admin-token`. Pengelola ini menampilkan tabel biasa milik role database Core dalam slb_api. Tabel partisi dan pewarisan tidak didukung. Setiap perubahan diterapkan langsung ke database yang sedang terhubung dalam satu transaksi PostgreSQL. Studio tidak menulis berkas migrasi proyek.
+
+1. Pilih **Buat tabel** dan isi nama menggunakan huruf kecil, angka dan garis bawah. Panjang maksimal 63 karakter. Karakter pertama tidak boleh angka.
+2. Pilih satu primary key dan hingga 24 kolom saat membuat tabel. Tipe tersedia meliputi text, integer, bigint, numeric, boolean, date, timestamp with time zone dan uuid. PK integer dan bigint mendukung identity. PK uuid mendukung nilai awal gen_random_uuid().
+3. Pilih **Privat** untuk membuat tabel tanpa izin API. Akses aplikasi baca memberi SELECT kepada slb_api_user. Baca dan tulis menambahkan INSERT, UPDATE dan DELETE untuk semua baris. Siapkan role dengan scripts/enable-api.sql sebelum memakai akses aplikasi. Studio tidak membuat kebijakan RLS, memberi akses JWT atau mengubah izin tabel lama.
+4. Pilih foreign key untuk merujuk primary key tunggal bertipe sama. Target dengan RLS tidak ditawarkan. Tabel yang dapat diakses aplikasi hanya boleh merujuk target yang dapat dibaca aplikasi. Penambahan relasi pada tabel yang juga memberi izin ke role lain tidak didukung.
+5. Pilih **Tinjau** lalu konfirmasi. **Tambah kolom** pada tabel yang sudah ada menambahkan satu kolom nullable tanpa nilai awal. Baris lama mendapat NULL untuk kolom ini. Penghapusan, penggantian nama dan perubahan tipe tidak tersedia.
+
+Endpoint lokal /studio/admin/schema menerima Bearer token admin. GET membaca struktur, POST membuat tabel dan PATCH menambahkan kolom. Perintah DDL dibentuk dari isian terstruktur dengan tipe yang diizinkan server. Jika izin bawaan PostgreSQL mengekspos tabel baru kepada role lain, pembuatan tabel dibatalkan.
+
 ### Pengelola autentikasi
 
-Jalankan Core 0.4.3 agar migrasi 00004 menambahkan tabel privat slb_auth.studio_admin_tokens. Di terminal kedua, dari folder yang berisi slb.json, jalankan perintah berikut dengan akses PostgreSQL milik pengelola Core.
+Jalankan Core 0.4.3 atau yang lebih baru agar migrasi 00004 menambahkan tabel privat slb_auth.studio_admin_tokens. Di terminal kedua, dari folder yang berisi slb.json, jalankan perintah berikut dengan akses PostgreSQL milik pengelola Core.
 
 ```sh
 ./bin/slb admin-token

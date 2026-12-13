@@ -56,6 +56,56 @@ assert call(sessions, key) == []
 login = call(auth+"login", body=creds, server=replica)
 jwt = login["access_token"]
 call(accounts, jwt, status=401)
+
+schema = admin + "schema"
+pk = dict(name="id", type="bigint", primary=True, auto=True)
+parent = dict(table="departments", access="write", columns=[pk, dict(name="name", type="text")])
+for denied in ("", app, jwt):
+    call(schema, denied, status=401)
+    call(schema, denied, parent, 401)
+call(schema, key, parent)
+call(schema, key, parent, 409)
+call(schema, key, dict(parent, table="private_data", access="private"))
+call("rest/v1/private_data", app, status=404)
+call(schema, key, dict(parent, table="other_private", access="private"))
+fk = [dict(name="parent_id", type="bigint", reference="private_data.id", nullable=True)]
+call(schema, key, dict(table="other_private", columns=fk), method="PATCH")
+call(schema, key, dict(table="departments", columns=fk), 400, "PATCH")
+call(schema, key, dict(parent, table="directory", access="read"))
+assert call("rest/v1/directory", app) == []
+call("rest/v1/directory", app, {"name": "test"}, 403)
+assert call("rest/v1/departments", app, {"name":"Sales"}, 201)["id"] == 1
+call("rest/v1/departments", jwt, status=404)
+child = dict(table="staff", access="write", columns=[dict(pk, type="uuid"),
+    dict(name="department_id", type="bigint", reference="departments.id")])
+call(schema, key, child)
+call("rest/v1/staff", app, {"department_id": 999}, 409)
+call("rest/v1/staff", app, {"department_id": 1}, 201)
+addition = dict(table="staff", columns=[dict(name="email", type="text", nullable=True)])
+call(schema, key, addition, method="PATCH")
+call(schema, key, addition, 409, "PATCH")
+row = call("rest/v1/staff?include=departments", app, server=replica)[0]
+assert row["email"] is None and row["departments"]["name"] == "Sales"
+for bad in [dict(name="required",type="integer"), dict(name="other",type="unknown",nullable=True),
+            dict(name="ref",type="text",nullable=True,reference="departments.id")]:
+    call(schema, key, dict(table="staff",columns=[bad]),400,"PATCH")
+for bad in [dict(parent, table="bad.name"),dict(parent,table="no_pk",columns=[dict(name="x",type="text")]),
+            dict(parent,table="bad_ref",columns=[pk,dict(name="k",type="bigint",reference="private_data.id")])]:
+    call(schema,key,bad,400)
+catalog = {item["name"]:item for item in call(schema,key)["tables"]}
+assert catalog["staff"]["columns"][1]["reference"] == "departments.id"
+assert len(catalog["staff"]["columns"]) == 3
+assert "bad_ref" not in catalog and "no_pk" not in catalog
+# A conflicting default grant must roll the entire CREATE back.
+psql = ["psql", "-Xq", os.environ["SLB_DATABASE_URL"], "-v", "ON_ERROR_STOP=1", "-c"]
+subprocess.run(psql + ["ALTER DEFAULT PRIVILEGES IN SCHEMA slb_api GRANT SELECT ON TABLES TO PUBLIC"], check=True)
+try:
+    call(schema, key, dict(parent, table="unexpected", access="private"), 409)
+    assert not any(t["name"] == "unexpected" for t in call(schema,key)["tables"])
+finally:
+    subprocess.run(psql + ["ALTER DEFAULT PRIVILEGES IN SCHEMA slb_api REVOKE SELECT ON TABLES FROM PUBLIC"], check=True)
+print("Studio schema access, identity, UUID, nullable columns and references passed")
+
 found = call(accounts+"?search=MANAGED", key, server=replica)["users"]
 assert len(found) == 1 and found[0]["active"] == 1
 assert set(found[0]) == {"email", "id", "created_at", "active"}

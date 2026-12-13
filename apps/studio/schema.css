@@ -1,0 +1,220 @@
+.schema .card {
+  overflow: hidden;
+}
+.schema header {
+  padding: 18px 22px;
+  gap: 12px;
+}
+.schema header > div {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.schema .catalog {
+  display: grid;
+  grid-template-columns: minmax(180px, 25%) minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+  min-height: 340px;
+}
+.schema nav {
+  padding: 12px;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  max-height: 62vh;
+  overflow: auto;
+}
+.schema nav button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px;
+  min-height: 44px;
+  background: transparent;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.schema nav button:hover,
+.schema nav button[aria-current] {
+  color: var(--blue);
+  background: var(--tint);
+}
+.schema nav button svg:last-child {
+  margin-left: auto;
+  width: 14px;
+}
+.schema td {
+  padding: 15px 20px;
+}
+.schema td b {
+  color: var(--text);
+  font-weight: 550;
+}
+.schema td span,
+.schema td small {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  background: var(--soft);
+  padding: 4px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  margin-right: 5px;
+}
+.schema td span {
+  color: var(--blue);
+  background: var(--tint);
+}
+.schema td:first-child span {
+  display: flex;
+  width: fit-content;
+  margin-top: 5px;
+}
+.schema td svg {
+  width: 13px;
+  height: 13px;
+}
+.schema .card > p {
+  margin: 0 20px 18px;
+}
+.schema dialog {
+  width: min(94vw, 630px);
+}
+.schema dialog header {
+  padding: 0 0 15px;
+}
+.schema dialog form {
+  max-width: none;
+}
+.schema .pair {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.schema dialog select,
+.schema input:not([type="radio"], [type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin: 7px 0 0;
+  font-size: 14px;
+  font-weight: 420;
+  min-height: 42px;
+}
+.schema fieldset {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin: 14px 0;
+  padding: 12px 16px 16px;
+  min-width: 0;
+}
+.schema legend {
+  font-weight: 600;
+  padding: 0 6px;
+  color: var(--blue);
+}
+.schema .flags {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 7px 0;
+}
+.schema .flags label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  cursor: pointer;
+}
+.schema .flags input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.schema .flags button {
+  margin: 0 0 0 auto;
+}
+.schema .review,
+.schema .spec {
+  overflow-wrap: anywhere;
+}
+.schema .spec {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--bg);
+  border-radius: 9px;
+  padding: 14px;
+  margin: 10px 0;
+}
+.schema .spec small {
+  grid-column: 1/-1;
+  color: var(--dim);
+}
+.schema .review h3 {
+  margin: 5px 0 14px;
+}
+.schema .pick-table {
+  display: none;
+}
+.schema dialog {
+  max-height: 90vh;
+  scroll-padding-bottom: 88px;
+}
+.schema dialog footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--card);
+  margin-bottom: 0;
+  padding-bottom: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 850px) {
+  .schema .catalog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .schema nav {
+    display: none;
+  }
+  .schema .pick-table {
+    display: block;
+    min-width: 0;
+    margin: 12px 12px 0;
+    min-height: 44px;
+    background: var(--bg);
+  }
+  .schema header {
+    padding: 14px;
+    gap: 8px;
+  }
+  .schema .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .schema td,
+  .schema th {
+    padding: 12px 8px;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .schema td:last-child {
+    width: 32%;
+  }
+  .schema td small {
+    margin-top: 4px;
+    white-space: nowrap;
+  }
+  .schema .flags {
+    gap: 8px;
+  }
+  .schema .flags label {
+    font-size: 12px;
+  }
+  .schema .live {
+    font-size: 11px;
+  }
+  .schema .structure header {
+    justify-content: flex-start;
+  }
+}

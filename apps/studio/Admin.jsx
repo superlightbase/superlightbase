@@ -15,6 +15,7 @@ import {
 import { Dialog, t, english } from "./common";
 import "./admin.css";
 
+import Schema from "./Schema";
 const command = "./bin/slb admin-token";
 const date = (value) =>
   new Date(value).toLocaleString(english ? "en-GB" : "id-ID", {
@@ -29,7 +30,7 @@ const expired = t(
   "Invalid or expired admin token. Generate a new token.",
 );
 
-function Unlock({ busy, unlock }) {
+function Unlock({ busy, unlock, schema }) {
   const [copied, copy] = useState(false);
   return (
     <section className="card unlock">
@@ -39,10 +40,15 @@ function Unlock({ busy, unlock }) {
         </div>
         <h2>{t("Akses administrator", "Administrator access")}</h2>
         <p>
-          {t(
-            "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
-            "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
-          )}
+          {schema
+            ? t(
+                "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
+              )
+            : t(
+                "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
+                "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
+              )}
         </p>
         <div className="command">
           <code>{command}</code>
@@ -93,7 +99,7 @@ function Unlock({ busy, unlock }) {
   );
 }
 
-export default function Admin({ info, refresh, refreshRef }) {
+export default function Admin({ info, refresh, refreshRef, schema = false }) {
   const [manager, show] = useState(null),
     [busy, wait] = useState(false),
     [error, report] = useState(""),
@@ -158,7 +164,9 @@ export default function Admin({ info, refresh, refreshRef }) {
   }
   async function list(valid, query = "", offset = 0, key = token.current) {
     const { data, ttl } = await api(
-      "users?" + new URLSearchParams({ search: query, offset }),
+      schema
+        ? "schema"
+        : "users?" + new URLSearchParams({ search: query, offset }),
       "GET",
       null,
       key,
@@ -220,6 +228,71 @@ export default function Admin({ info, refresh, refreshRef }) {
       await reload(valid);
     });
   }
+  const controls = manager && (
+    <>
+      <span className="live">
+        <Clock3 />
+        {t("Admin hingga", "Admin until")}{" "}
+        {new Date(manager.until).toLocaleTimeString(
+          english ? "en-GB" : "id-ID",
+        )}
+      </span>
+      <button
+        className="outline"
+        disabled={busy}
+        onClick={() =>
+          perform(async (valid) => {
+            try {
+              await api("token", "DELETE");
+              if (valid()) clear();
+            } catch {
+              if (valid())
+                clear(
+                  t(
+                    "Tampilan terkunci. Pencabutan token belum terkonfirmasi.",
+                    "View locked. Token revocation was not confirmed.",
+                  ),
+                );
+            }
+          })
+        }
+      >
+        <Lock />
+        {t("Kunci", "Lock")}
+      </button>
+    </>
+  );
+  if (schema)
+    return (
+      <div className="admin">
+        {!manager ? (
+          <>
+            {error && <p role="alert">{error}</p>}
+            <Unlock
+              schema
+              busy={busy}
+              unlock={(key) => perform((valid) => list(valid, "", 0, key))}
+            />
+          </>
+        ) : (
+          <Schema
+            {...{
+              manager,
+              controls,
+              busy,
+              api,
+              perform,
+              reload,
+              refresh,
+              notice,
+              notify,
+              report,
+              error,
+            }}
+          />
+        )}
+      </div>
+    );
   return (
     <div className="admin">
       <div className="summary">
@@ -247,36 +320,7 @@ export default function Admin({ info, refresh, refreshRef }) {
         <section className="card directory">
           <header>
             <h2>{t("Pengguna", "Users")}</h2>
-            <span className="live">
-              <Clock3 />
-              {t("Admin hingga", "Admin until")}{" "}
-              {new Date(manager.until).toLocaleTimeString(
-                english ? "en-GB" : "id-ID",
-              )}
-            </span>
-            <button
-              className="outline"
-              disabled={busy}
-              onClick={() =>
-                perform(async (valid) => {
-                  try {
-                    await api("token", "DELETE");
-                    if (valid()) clear();
-                  } catch {
-                    if (valid())
-                      clear(
-                        t(
-                          "Tampilan terkunci. Pencabutan token belum terkonfirmasi.",
-                          "View locked. Token revocation was not confirmed.",
-                        ),
-                      );
-                  }
-                })
-              }
-            >
-              <Lock />
-              {t("Kunci", "Lock")}
-            </button>
+            {controls}
             <button
               disabled={busy}
               className="primary"

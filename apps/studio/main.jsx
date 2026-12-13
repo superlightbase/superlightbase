@@ -29,6 +29,7 @@ import {
   Layers,
   Plug,
   Terminal,
+  Workflow as SchemaIcon,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -44,6 +45,7 @@ const client = new QueryClient({
 const pages = {
   home: [t("Ringkasan", "Overview"), LayoutDashboard],
   tables: [t("Tabel", "Tables"), Table2],
+  schema: [t("Skema", "Schema"), SchemaIcon],
   sql: [t("Editor SQL", "SQL Editor"), Terminal],
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
@@ -306,7 +308,7 @@ function App() {
         <nav>
           {Object.entries(pages).map(([k, [label, Icon]], i) => (
             <React.Fragment key={k}>
-              {(i === 0 || i === 4) && (
+              {(i === 0 || i === 5) && (
                 <h3>{i ? t("Peralatan", "Tools") : t("Proyek", "Project")}</h3>
               )}
               <a
@@ -448,8 +450,10 @@ function App() {
                   />
                 </>
               )}
-              {page === "auth" && (
+              {(page === "auth" || page === "schema") && (
                 <Admin
+                  key={page}
+                  schema={page === "schema"}
                   info={info}
                   refresh={refresh}
                   refreshRef={adminRefresh}
