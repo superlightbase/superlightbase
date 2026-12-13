@@ -1,0 +1,283 @@
+{
+  "staticbackendhq": {
+    "builds": {
+      "arm64": {
+        "bytes": 41484448,
+        "sha256": "1b11cfc809f7b442cc09ebc2c7bb15a9c485a4a16703e96eb86188fdc565869b"
+      },
+      "amd64": {
+        "bytes": 44908704,
+        "sha256": "655cf8e648894e6263baf798764c92b94a91b4fb0fc8bfeafeb53434b0299aec"
+      }
+    },
+    "advisories": [
+      {
+        "id": "GO-2026-4961",
+        "module": "golang.org/x/image",
+        "version": "v0.41.0",
+        "fixed": "v0.42.0"
+      },
+      {
+        "id": "GO-2026-5061",
+        "module": "golang.org/x/image",
+        "version": "v0.41.0",
+        "fixed": "v0.43.0"
+      },
+      {
+        "id": "GO-2026-5062",
+        "module": "golang.org/x/image",
+        "version": "v0.41.0",
+        "fixed": "v0.43.0"
+      },
+      {
+        "id": "GO-2026-5066",
+        "module": "golang.org/x/image",
+        "version": "v0.41.0",
+        "fixed": "v0.43.0"
+      },
+      {
+        "id": "GO-2026-6222",
+        "module": "golang.org/x/image",
+        "version": "v0.41.0",
+        "fixed": "v0.45.0"
+      },
+      {
+        "id": "GO-2026-5932",
+        "module": "golang.org/x/crypto",
+        "version": "v0.52.0",
+        "fixed": "v0.58.1-0.20261009181718-2f1f834330b2"
+      },
+      {
+        "id": "GO-2026-6303",
+        "module": "golang.org/x/crypto",
+        "version": "v0.52.0",
+        "fixed": "v0.55.0"
+      },
+      {
+        "id": "GO-2026-6354",
+        "module": "golang.org/x/crypto",
+        "version": "v0.52.0",
+        "fixed": "v0.56.0"
+      },
+      {
+        "id": "GO-2026-6355",
+        "module": "golang.org/x/crypto",
+        "version": "v0.52.0",
+        "fixed": "v0.56.0"
+      },
+      {
+        "id": "GO-2026-5841",
+        "module": "github.com/klauspost/compress",
+        "version": "v1.17.6",
+        "fixed": "v1.18.7"
+      },
+      {
+        "id": "GO-2026-6865",
+        "module": "github.com/klauspost/compress",
+        "version": "v1.17.6",
+        "fixed": "v1.20.2"
+      },
+      {
+        "id": "GO-2026-5026",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.57.0"
+      },
+      {
+        "id": "GO-2026-5942",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.56.0"
+      },
+      {
+        "id": "GO-2026-6603",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.60.0"
+      },
+      {
+        "id": "GO-2026-6610",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.60.0"
+      },
+      {
+        "id": "GO-2026-6611",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.60.0"
+      },
+      {
+        "id": "GO-2026-6612",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.60.0"
+      },
+      {
+        "id": "GO-2026-6617",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.60.0"
+      },
+      {
+        "id": "GO-2026-6860",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.62.0"
+      },
+      {
+        "id": "GO-2026-6866",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.62.0"
+      },
+      {
+        "id": "GO-2026-7051",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.64.0"
+      },
+      {
+        "id": "GO-2026-7052",
+        "module": "golang.org/x/net",
+        "version": "v0.55.0",
+        "fixed": "v0.64.0"
+      },
+      {
+        "id": "GO-2026-5970",
+        "module": "golang.org/x/text",
+        "version": "v0.37.0",
+        "fixed": "v0.39.0"
+      },
+      {
+        "id": "GO-2026-6629",
+        "module": "golang.org/x/text",
+        "version": "v0.37.0",
+        "fixed": "v0.41.0"
+      }
+    ],
+    "scanner": {
+      "protocol_version": "v1.0.0",
+      "scanner_name": "govulncheck",
+      "scanner_version": "v1.11.0",
+      "db": "https://vuln.go.dev",
+      "db_last_modified": "2026-12-11T21:51:05Z",
+      "go_version": "go1.27.5",
+      "scan_level": "module",
+      "scan_mode": "source"
+    }
+  },
+  "pocketbase": {
+    "builds": {
+      "arm64": {
+        "bytes": 31785120,
+        "sha256": "fb68216ef66ef00d5f64dd4e4709173c6e0a91ee0fd7d716e5058a7a323a79bf"
+      },
+      "amd64": {
+        "bytes": 33484960,
+        "sha256": "15a213478d27cb9150e6832f024bf038872983935558071ba71a50f43fc7d85c"
+      }
+    },
+    "advisories": [
+      {
+        "id": "GO-2026-6860",
+        "module": "golang.org/x/net",
+        "version": "v0.61.0",
+        "fixed": "v0.62.0"
+      },
+      {
+        "id": "GO-2026-6866",
+        "module": "golang.org/x/net",
+        "version": "v0.61.0",
+        "fixed": "v0.62.0"
+      },
+      {
+        "id": "GO-2026-7051",
+        "module": "golang.org/x/net",
+        "version": "v0.61.0",
+        "fixed": "v0.64.0"
+      },
+      {
+        "id": "GO-2026-7052",
+        "module": "golang.org/x/net",
+        "version": "v0.61.0",
+        "fixed": "v0.64.0"
+      },
+      {
+        "id": "GO-2026-5932",
+        "module": "golang.org/x/crypto",
+        "version": "v0.58.0",
+        "fixed": "v0.58.1-0.20261009181718-2f1f834330b2"
+      }
+    ],
+    "scanner": {
+      "protocol_version": "v1.0.0",
+      "scanner_name": "govulncheck",
+      "scanner_version": "v1.11.0",
+      "db": "https://vuln.go.dev",
+      "db_last_modified": "2026-12-11T21:51:05Z",
+      "go_version": "go1.27.5",
+      "scan_level": "module",
+      "scan_mode": "source"
+    }
+  },
+  "active": {
+    "builds": {
+      "arm64": {
+        "bytes": 31850656,
+        "sha256": "7fa99cecc0ef858ba71714c94a3c304f781105c0edd41e639faf4d0e99a94ead"
+      },
+      "amd64": {
+        "bytes": 33583264,
+        "sha256": "be3c71198e0df8e03fcb17d5f8cb2391018a6fcf92bfda4265e02f5f350279ad"
+      }
+    },
+    "advisories": [
+      {
+        "id": "GO-2026-7051",
+        "module": "golang.org/x/net",
+        "version": "v0.63.0",
+        "fixed": "v0.64.0"
+      },
+      {
+        "id": "GO-2026-7052",
+        "module": "golang.org/x/net",
+        "version": "v0.63.0",
+        "fixed": "v0.64.0"
+      }
+    ],
+    "scanner": {
+      "protocol_version": "v1.0.0",
+      "scanner_name": "govulncheck",
+      "scanner_version": "v1.11.0",
+      "db": "https://vuln.go.dev",
+      "db_last_modified": "2026-12-11T21:51:05Z",
+      "go_version": "go1.27.5",
+      "scan_level": "module",
+      "scan_mode": "source"
+    }
+  },
+  "prest": {
+    "builds": {
+      "arm64": {
+        "bytes": 35979424,
+        "sha256": "8b038422274fa7b97edcc73ae09ab341294079e4e3749d5327917138c8f32e75"
+      },
+      "amd64": {
+        "bytes": 39059616,
+        "sha256": "0ea33ba6a09ce195076a0d068ffb3b315f01d77f5d9e65c1486bb43a16263d9f"
+      }
+    },
+    "advisories": [],
+    "scanner": {
+      "protocol_version": "v1.0.0",
+      "scanner_name": "govulncheck",
+      "scanner_version": "v1.11.0",
+      "db": "https://vuln.go.dev",
+      "db_last_modified": "2026-12-11T21:51:05Z",
+      "go_version": "go1.27.5",
+      "scan_level": "module",
+      "scan_mode": "source"
+    }
+  }
+}
