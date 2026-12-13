@@ -26,7 +26,9 @@ export async function request(url, key, options = {}) {
     },
   });
   const body =
-    res.ok && url.startsWith("/rest/v1/") && !options.method
+    res.ok &&
+    (url === "/studio/query" ||
+      (url.startsWith("/rest/v1/") && !options.method))
       ? parseRows(await res.text())
       : await res.json();
   if (!res.ok) throw Error(body.error || res.status);

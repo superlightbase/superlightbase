@@ -17,6 +17,7 @@ type tableInfo struct {
 	name     string
 	writable map[string]bool
 	keys     []string
+	columns  []string
 }
 
 func quote(name string) string { return pgx.Identifier{name}.Sanitize() }
@@ -45,6 +46,7 @@ func describe(ctx context.Context, tx *sql.Tx, name string) (tableInfo, error) {
 		if err := rows.Scan(&col, &writable, &key); err != nil {
 			return t, err
 		}
+		t.columns = append(t.columns, col)
 		t.writable[col] = writable
 		if key {
 			t.keys = append(t.keys, col)

@@ -26,7 +26,7 @@ var (
 )
 
 func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
-	handler := func(w http.ResponseWriter, r *http.Request) {
+	serve := func(w http.ResponseWriter, r *http.Request, editor bool) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
@@ -70,7 +70,8 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 				return
 			}
 		}
-		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: r.Method == "GET"})
+
+		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: editor || r.Method == "GET"})
 		if err != nil {
 			fail(w, 503, "Database tidak tersedia")
 			return
@@ -88,7 +89,13 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 			report(w, err)
 			return
 		}
-		result, status, err := execute(ctx, tx, r.Method, chi.URLParam(r, "table"), chi.URLParam(r, "function"), query, body)
+		var result []byte
+		var status int
+		if editor {
+			result, status, err = runSelect(ctx, tx, body)
+		} else {
+			result, status, err = execute(ctx, tx, r.Method, chi.URLParam(r, "table"), chi.URLParam(r, "function"), query, body)
+		}
 		if err == nil {
 			err = tx.Commit()
 		}
@@ -99,6 +106,8 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 		w.WriteHeader(status)
 		w.Write(result)
 	}
+	router.Post("/studio/query", func(w http.ResponseWriter, r *http.Request) { serve(w, r, true) })
+	handler := func(w http.ResponseWriter, r *http.Request) { serve(w, r, false) }
 	router.Get("/rest/v1/{table}", handler)
 	router.Post("/rest/v1/{table}", handler)
 	router.Patch("/rest/v1/{table}", handler)
@@ -114,6 +123,8 @@ func fail(w http.ResponseWriter, status int, message string) {
 func report(w http.ResponseWriter, err error) {
 	var pg *pgconn.PgError
 	switch {
+	case errors.Is(err, badSelect):
+		fail(w, 400, "Periksa sintaks SELECT, kolom dan LIMIT (1–100)")
 	case errors.Is(err, invalid):
 		fail(w, 400, "Periksa kolom, filter, atau primary key")
 	case errors.Is(err, missing), errors.Is(err, sql.ErrNoRows):

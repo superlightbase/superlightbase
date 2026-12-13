@@ -1,0 +1,201 @@
+.sql {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sql header,
+.sql footer,
+.sql h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sql header,
+.sql footer {
+  padding: 12px 18px;
+  font-size: 13px;
+}
+.sql header {
+  justify-content: flex-start;
+}
+.sql header .live,
+.sql h2 {
+  margin-right: auto;
+}
+.sql footer {
+  border-top: 1px solid var(--border);
+}
+.sql footer input {
+  flex: auto;
+  max-width: 380px;
+  min-width: 0;
+}
+.sql footer .primary {
+  margin-left: auto;
+}
+.sql footer kbd {
+  background: #1848b5;
+  color: white;
+  border: 0;
+  padding: 4px;
+}
+.sql .code {
+  border-top: 1px solid var(--border);
+  font-size: 15px;
+}
+.sql .cm-editor {
+  color: var(--text);
+  background: var(--card);
+}
+.sql .cm-scroller {
+  min-height: 226px;
+  max-height: 46vh;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1.8;
+}
+.sql .cm-content {
+  padding: 16px 0;
+  caret-color: var(--text);
+}
+.sql .cm-line {
+  padding: 0 14px;
+}
+.sql .cm-gutters {
+  color: var(--dim);
+  background: var(--bg);
+  border-color: var(--border);
+  padding-right: 8px;
+}
+.sql .cm-activeLine,
+.sql .cm-activeLineGutter {
+  background: var(--tint);
+}
+.sql .cm-focused {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.sql .cm-cursor {
+  border-color: var(--text);
+}
+.sql .cm-tooltip {
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--border);
+}
+.sql .tok-keyword {
+  color: var(--blue);
+  font-weight: 650;
+}
+.sql .tok-number,
+.sql .tok-bool {
+  color: #8344bc;
+}
+.dark .sql .tok-number,
+.dark .sql .tok-bool {
+  color: #d29aff;
+}
+.sql .tok-string {
+  color: var(--green);
+}
+.sql .tok-comment {
+  color: var(--dim);
+  font-style: italic;
+}
+.sql .output {
+  overflow: hidden;
+  color: var(--dim);
+}
+.sql .output header {
+  min-height: 60px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.sql .output p {
+  margin: 18px;
+}
+.sql .empty {
+  padding: 34px 16px;
+  text-align: center;
+}
+.sql .empty .lucide {
+  width: 34px;
+  height: 34px;
+  color: var(--blue);
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 7px;
+}
+.sql .empty p {
+  margin: 8px;
+}
+.sql td {
+  max-width: 480px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  padding-block: 13px;
+}
+.sql .scroll {
+  max-height: 52vh;
+}
+.sql th {
+  position: sticky;
+  top: 0;
+}
+.sql em {
+  color: var(--dim);
+}
+.sql details {
+  padding: 17px 20px;
+}
+.sql summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.sql .snippet {
+  display: block;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 9px;
+  padding: 12px;
+  width: 100%;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.sql .snippet:hover {
+  border-color: var(--blue);
+}
+.sql h3 {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--blue);
+}
+@media (max-width: 650px) {
+  .sql header,
+  .sql footer {
+    gap: 5px;
+    padding: 10px;
+    font-size: 12px;
+  }
+  .sql header .live {
+    margin-right: 100%;
+    white-space: nowrap;
+  }
+  .sql footer input {
+    flex-basis: 100%;
+    max-width: none;
+    font-size: 16px;
+  }
+  .sql footer kbd {
+    display: none;
+  }
+  .sql button {
+    min-height: 44px;
+  }
+  .sql .cm-scroller {
+    min-height: 174px;
+  }
+}

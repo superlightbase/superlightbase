@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.4.1
+## Core Go 0.4.2
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -24,6 +24,24 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 - Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
 - Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial. Halaman Autentikasi hanya menampilkan jumlah akun dan sesi serta rute API.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
+
+### Editor SQL
+
+Buka [Editor SQL](http://127.0.0.1:8090/#sql), pilih Contoh kueri, isi kunci API atau JWT yang berhak, lalu tekan ⌘ Enter atau Ctrl Enter. Contoh untuk data POS dengan kunci aplikasi:
+
+```sql
+SELECT name, stock
+FROM slb_api.products
+WHERE stock > 0
+ORDER BY stock DESC
+LIMIT 20;
+```
+
+Editor memproses satu SELECT dari satu tabel API. Pilih semua kolom, daftar nama sederhana tanpa tanda kutip, atau COUNT(*). Filter mendukung AND, perbandingan, LIKE, ILIKE, IS NULL dan IS NOT NULL. LIMIT bawaan 50, maksimum 100. OFFSET dimulai dari 0. JOIN, subkueri, fungsi bebas, DDL dan operasi tulis tidak tersedia.
+
+POST /studio/query menerima JSON dengan field sql (maksimum 16 KiB, 512 token) dan Bearer token yang sama dengan REST. Core menyusun kueri berparameter dari sintaks yang diizinkan, memakai transaksi hanya baca dengan batas waktu empat detik, izin SELECT eksplisit dan RLS. Hasil memuat columns dan rows. Waktu pada layar mencakup perjalanan permintaan dan pemrosesan hasil.
+
+Riwayat memuat 20 kueri berhasil terakhir di memori halaman. Kunci membersihkan kredensial, hasil dan daftar riwayat. Tinggalkan halaman editor untuk membuang teks serta riwayat undo. Hindari memasukkan rahasia dalam teks kueri.
 
 ### Database REST API
 

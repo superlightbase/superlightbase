@@ -35,6 +35,7 @@ import "./style.css";
 import { request, t, bytes, Dialog, english } from "./common";
 import Chart from "./Chart";
 import Rows from "./Rows";
+const Sql = React.lazy(() => import("./Sql"));
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } },
@@ -42,6 +43,7 @@ const client = new QueryClient({
 const pages = {
   home: [t("Ringkasan", "Overview"), LayoutDashboard],
   tables: [t("Tabel", "Tables"), Table2],
+  sql: [t("Editor SQL", "SQL Editor"), Terminal],
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
   docs: [t("Dokumentasi API", "API docs"), BookOpen],
@@ -302,7 +304,7 @@ function App() {
         <nav>
           {Object.entries(pages).map(([k, [label, Icon]], i) => (
             <React.Fragment key={k}>
-              {(i === 0 || i === 3) && (
+              {(i === 0 || i === 4) && (
                 <h3>{i ? t("Peralatan", "Tools") : t("Proyek", "Project")}</h3>
               )}
               <a
@@ -409,6 +411,13 @@ function App() {
                 ) : (
                   <Tables tables={info.tables} />
                 ))}
+              {page === "sql" && (
+                <React.Suspense
+                  fallback={<p>{t("Memuat editor…", "Loading editor…")}</p>}
+                >
+                  <Sql tables={info.tables} />
+                </React.Suspense>
+              )}
               {page === "metrics" && (
                 <>
                   <Cards

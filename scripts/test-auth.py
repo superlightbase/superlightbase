@@ -48,6 +48,24 @@ call(notes, app, status=404)
 call("rest/v1/products", ta, status=404)
 call("rest/v1/rpc/sell", ta, {}, 404)
 note = call(notes, ta, {"body":"private"}, 201)
+
+def query(token, sql, status=200):
+    return call("studio/query", token, {"sql": sql}, status)
+
+query("", "select * from products", 401)
+query(app, "select * from notes", 404)
+query(ta, "select * from products", 404)
+query(app, "select * from private_table", 404)
+assert query(ta, "SELECT body FROM slb_api.notes WHERE body = 'private';") == {
+    "columns": ["body"], "rows": [{"body": "private"}]}
+assert query(tb, "select * from notes")["rows"] == []
+assert query(app, "select count(*) from inventory")["rows"] == [{"count": 1}]
+assert query(app, "select product, qty from inventory where store=1 and qty>=1 order by qty desc limit 1 offset 0")["rows"] == [{"product": 1, "qty": 3}]
+for sql in ["delete from products", "select * from products; select * from products",
+            "select * from products limit 101", "select * from slb_auth.users",
+            "select * from products where name = current_user", "select bogus from products"]:
+    query(app, sql, 400)
+print("Studio SELECT, authentication and row isolation passed")
 assert note["owner_id"] == a["user"]["id"]
 item = notes+"?id=eq."+note["id"]
 call(item, tb, {"body":"edit"}, 404, "PATCH")

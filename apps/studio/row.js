@@ -7,7 +7,7 @@ export function parseRows(text) {
       : value,
   );
   if (JSON.isRawJSON) {
-    for (const row of rows) {
+    for (const row of Array.isArray(rows) ? rows : rows.rows) {
       for (const [key, value] of Object.entries(row)) {
         if (JSON.isRawJSON(value)) row[key] = value.rawJSON;
       }
