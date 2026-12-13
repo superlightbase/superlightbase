@@ -1,8 +1,8 @@
 # Superlightbase
 
-## Core Go 0.3.0
+## Core Go 0.4.0
 
-Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5 dan PostgreSQL aktif.
+Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
 ```sh
 sh scripts/build-core.sh
@@ -15,6 +15,15 @@ Jalankan `./bin/slb start` dari direktori yang memuat `slb.json`. Gunakan `--con
 Saat start, Core mengunci migrasi, mencatat versi di public.slb_migrations dan membuat skema slb. Akun perlu hak membuat skema dan tabel. Server hanya menerima koneksi dari 127.0.0.1. Periksa status melalui `curl http://127.0.0.1:8090/health` (200 siap, 503 jika PostgreSQL terputus). `/metrics` memberi JSON berisi heap Go dalam byte, CPU kumulatif dalam detik, goroutine dan statistik pool. Log JSON dikirim ke stderr. Ctrl+C atau SIGTERM memberi waktu hingga delapan detik untuk menuntaskan permintaan.
 
 Build menghasilkan CLI lokal dan dua executable Linux (ARM64 dan AMD64) beserta SHA256SUMS di bin/. Jalankan `sh scripts/test-core.sh` untuk uji integrasi dengan klaster sementara, menggunakan Python 3, curl dan alat PostgreSQL dalam PATH. Kode CLI ada di cmd/slb, konfigurasi dan server di internal/, SQL tertanam di migrations/. Uji [POS](benchmarks/pos/README.md) dan [performa Pi](benchmarks/pi/README.md) memakai prototipe eksperimen terpisah.
+
+### Superlightbase Studio
+
+Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigurasi. Gunakan ⌘K atau Ctrl+K untuk mencari halaman dan tabel. Pengaturan menyimpan tema dan bahasa di browser.
+
+- Ringkasan lokal dapat dibaca tanpa login. Endpoint /studio/overview menampilkan nama dan ukuran database, versi, jumlah akun dan sesi, serta metadata kolom dan RLS tabel API dengan hak SELECT eksplisit. Jaga agar Core hanya diakses di komputer tepercaya. Jangan teruskan port ini ke jaringan publik.
+- Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
+- Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca dan menambahkan baris. Kolom opsional yang kosong menggunakan default database. Klik Kunci atau tinggalkan tabel untuk melepas kredensial. Halaman Autentikasi hanya menampilkan jumlah akun dan sesi serta rute API.
+- Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
 
 ### Database REST API
 

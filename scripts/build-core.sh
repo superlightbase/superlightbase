@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p bin
+(cd apps/studio && npm ci --no-fund --no-audit && npm run build)
 export CGO_ENABLED=0
 build() {
     go build -mod=readonly -trimpath -ldflags="-s -w" -o "bin/$1" ./cmd/slb

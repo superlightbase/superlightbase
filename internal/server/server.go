@@ -22,7 +22,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -55,7 +55,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	cancel()
-	srv := &http.Server{Handler: routes(db, sessions), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: routes(ctx, db, sessions), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	slog.Info("Core siap", "version", Version, "address", listener.Addr().String(), "migrations_applied", applied)
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
@@ -77,8 +77,12 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 }
 
-func routes(db *sql.DB, sessions *auth.Service) http.Handler {
+func routes(ctx context.Context, db *sql.DB, sessions *auth.Service) http.Handler {
 	router := chi.NewRouter()
+	monitor := &monitor{start: time.Now()}
+	monitor.record()
+	go monitor.run(ctx)
+	mountStudio(router, db, monitor)
 	sessions.Mount(router)
 	api.Mount(router, db, sessions)
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {

@@ -6,3 +6,4 @@ research/
 /bin/
 slb.json
 .slb-init-*
+/internal/server/dist/

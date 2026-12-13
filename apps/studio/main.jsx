@@ -1,0 +1,567 @@
+import React, { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import {
+  LayoutDashboard,
+  Table2,
+  Users,
+  Activity,
+  BookOpen,
+  Settings,
+  Database,
+  Sun,
+  Moon,
+  ChevronRight,
+  RefreshCw,
+  Server,
+  ArrowRight,
+  ShieldCheck,
+  ShieldOff,
+  Network,
+  HardDrive,
+  Clock3,
+  Search,
+  PanelLeft,
+  Layers,
+  Plug,
+  Terminal,
+} from "lucide-react";
+import "@fontsource-variable/inter/index.css";
+import "./style.css";
+import { request, t, bytes, Dialog, english } from "./common";
+import Chart from "./Chart";
+import Rows from "./Rows";
+
+const client = new QueryClient({
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } },
+});
+const pages = {
+  home: [t("Ringkasan", "Overview"), LayoutDashboard],
+  tables: [t("Tabel", "Tables"), Table2],
+  auth: [t("Autentikasi", "Authentication"), Users],
+  metrics: [t("Metrik", "Metrics"), Activity],
+  docs: [t("Dokumentasi API", "API docs"), BookOpen],
+  settings: [t("Pengaturan", "Settings"), Settings],
+};
+function usePoll(url, interval) {
+  return useQuery({
+    queryKey: [url],
+    queryFn: () => request(url),
+    refetchInterval: interval,
+  });
+}
+function Status({ error, info, health, metrics, uptime }) {
+  const duration = [
+    Math.floor(uptime / 3600),
+    Math.floor(uptime / 60) % 60,
+    uptime % 60,
+  ]
+    .map((x) => String(x).padStart(2, "0"))
+    .join(":");
+  return (
+    <section className="card status">
+      <header>
+        <h2>{t("Status sistem", "System status")}</h2>
+        <span className="live">
+          <i className={error ? "bad" : ""} />
+          {error ? "Offline" : "Live"}
+        </span>
+      </header>
+      {[
+        [Server, "Core", "v" + health.version],
+        [Database, "PostgreSQL", info.postgres],
+        [
+          Network,
+          t("Pool koneksi", "Connection pool"),
+          metrics.db_open + " / " + metrics.db_max,
+        ],
+        [Clock3, "Uptime", duration],
+      ].map(([Icon, label, value]) => (
+        <div className="service" key={label}>
+          <Icon />
+          {label}
+          <b>{value}</b>
+        </div>
+      ))}
+      <a href="#metrics">
+        {t("Lihat metrik", "View metrics")}
+        <ArrowRight />
+      </a>
+    </section>
+  );
+}
+function Cards({ items }) {
+  return (
+    <div className="cards">
+      {items.map(([Icon, label, value, unit], i) => (
+        <div key={label} className={"card stat c" + i}>
+          <div>
+            <Icon />
+          </div>
+          <span>{label}</span>
+          <strong>
+            {value} <small>{unit}</small>
+          </strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+function Tables({ tables, short }) {
+  const [search, set] = useState("");
+  const result = tables
+    .filter((x) => x.name.includes(search.toLowerCase()))
+    .slice(0, short ? 5 : undefined);
+  return (
+    <section className="card list">
+      <header>
+        <h2>
+          {t("Tabel database", "Database tables")}{" "}
+          <small>{tables.length}</small>
+        </h2>
+        {short ? (
+          <a href="#tables">
+            {t("Lihat semua", "View all")}
+            <ArrowRight />
+          </a>
+        ) : (
+          <input
+            placeholder={t("Cari tabel", "Search tables")}
+            aria-label={t("Cari tabel", "Search tables")}
+            value={search}
+            onChange={(e) => set(e.target.value)}
+          />
+        )}
+      </header>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {[
+                t("Nama tabel", "Table name"),
+                t("Kolom", "Columns"),
+                t("Ukuran", "Size"),
+                "Row Level Security",
+                "",
+              ].map((x) => (
+                <th key={x}>{x}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {result.map((row) => (
+              <tr
+                key={row.name}
+                onClick={() => (location.hash = "tables/" + row.name)}
+              >
+                <td>
+                  <a href={"#tables/" + row.name}>
+                    <Table2 />
+                    {row.name}
+                  </a>
+                </td>
+                <td>{row.columns.length}</td>
+                <td>{bytes(row.size)}</td>
+                <td>
+                  {row.rls ? (
+                    <span className="good">
+                      <ShieldCheck />
+                      {t("Aktif", "Enabled")}
+                    </span>
+                  ) : (
+                    <span className="neutral">
+                      <ShieldOff />
+                      {t("Nonaktif", "Disabled")}
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <ChevronRight />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!result.length && (
+        <p>
+          {tables.length
+            ? t("Tabel tidak ditemukan", "No matches")
+            : t(
+                "Belum ada tabel dengan izin SELECT di slb_api.",
+                "No tables with SELECT grants in slb_api.",
+              )}
+        </p>
+      )}
+    </section>
+  );
+}
+function Details({ title, items }) {
+  return (
+    <section className="card details">
+      <h2>{title}</h2>
+      {items.map(([k, v]) => (
+        <div className="service" key={k}>
+          {k}
+          <b>{v}</b>
+        </div>
+      ))}
+    </section>
+  );
+}
+function App() {
+  const [hash, route] = useState(location.hash),
+    [menu, open] = useState(false),
+    [find, search] = useState(null),
+    [dark, theme] = useState(localStorage.theme === "dark");
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    localStorage.theme = dark ? "dark" : "light";
+  }, [dark]);
+  useEffect(() => {
+    document.documentElement.lang = english ? "en" : "id";
+    const change = () => {
+      route(location.hash);
+      open(false);
+      search(null);
+      window.scrollTo(0, 0);
+    };
+    const keys = (e) => {
+      if (e.key === "Escape") open(false);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        search("");
+      }
+    };
+    window.addEventListener("hashchange", change);
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("hashchange", change);
+      window.removeEventListener("keydown", keys);
+    };
+  }, []);
+  const [id, name] = hash.slice(1).split("/");
+  const page = Object.hasOwn(pages, id) ? id : "home";
+  const [title] = pages[page];
+  const overview = usePoll("/studio/overview", 15000),
+    live = usePoll("/studio/live", 2000),
+    health = usePoll("/health", 10000),
+    metrics = usePoll("/metrics", 5000);
+  const info = overview.data,
+    m = metrics.data,
+    h = health.data,
+    l = live.data;
+  const selected = info?.tables.find((v) => v.name === name);
+  const ready = info && m && h && l;
+  const error = [overview, live, health, metrics].some((x) => x.isError);
+  const refresh = () => client.invalidateQueries();
+  const toggle = t("Ganti tema", "Toggle theme");
+  const cards = ready && (
+    <Cards
+      items={[
+        [
+          Database,
+          t("Ukuran database", "Database size"),
+          ...bytes(info.size).split(" "),
+        ],
+        [Table2, t("Tabel API", "API tables"), info.tables.length],
+        [Users, t("Pengguna", "Users"), info.users],
+        [
+          Plug,
+          t("Koneksi terbuka", "Open connections"),
+          m.db_open,
+          "/ " + m.db_max,
+        ],
+      ]}
+    />
+  );
+  const searchText = t("Cari di Studio", "Search Studio");
+  return (
+    <>
+      {menu && (
+        <button
+          className="shade"
+          aria-label={t("Tutup menu", "Close menu")}
+          onClick={() => open(false)}
+        />
+      )}
+      <aside className={menu ? "open" : ""}>
+        <a href="#home" className="brand" onClick={() => open(false)}>
+          <svg width="36" height="40" viewBox="0 0 36 40" aria-hidden="true">
+            <path fill="#215cf4" d="M1 12 19 2h16l-18 10h18L17 22H1l18-10Z" />
+            <path fill="#579bff" d="M1 27 8 23h17l10-6v10L17 37H1l18-10Z" />
+          </svg>
+          <div>
+            Superlightbase<span>Studio</span>
+          </div>
+        </a>
+        <nav>
+          {Object.entries(pages).map(([k, [label, Icon]], i) => (
+            <React.Fragment key={k}>
+              {(i === 0 || i === 3) && (
+                <h3>{i ? t("Peralatan", "Tools") : t("Proyek", "Project")}</h3>
+              )}
+              <a
+                href={"#" + k}
+                onClick={() => open(false)}
+                aria-current={page === k ? "page" : undefined}
+              >
+                <Icon />
+                {label}
+              </a>
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="version">
+          <Layers />
+          Core {h && "v" + h.version}
+          <i className={error ? "bad" : ""} />
+        </div>
+      </aside>
+      <main>
+        <div className="bar">
+          <button className="menu" aria-label="Menu" onClick={() => open(true)}>
+            <PanelLeft />
+          </button>
+          <Database />
+          <b>{info?.name || "Superlightbase"}</b>
+          <span className="live">
+            <i className={error ? "bad" : ""} />
+            {error ? "Offline" : t("Lokal", "Local")}
+          </span>
+          <button
+            className="search"
+            aria-label={searchText}
+            onClick={() => search("")}
+          >
+            <Search />
+            <span>{searchText}…</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <button
+            title={toggle}
+            aria-label={toggle}
+            onClick={() => theme(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <a className="avatar" aria-label={pages.settings[0]} href="#settings">
+            SL
+          </a>
+        </div>
+        <article>
+          <div className="heading">
+            <div>
+              {page === "tables" && selected && <a href="#tables">← {title}</a>}
+              <h1>{page === "tables" && selected ? name : title}</h1>
+              {page === "home" && (
+                <p>
+                  {t(
+                    "Pantau kesehatan dan aktivitas database Anda.",
+                    "Monitor database health and activity.",
+                  )}
+                </p>
+              )}
+            </div>
+            <button
+              className="outline"
+              disabled={overview.isFetching}
+              onClick={refresh}
+            >
+              <RefreshCw />
+              {t("Segarkan", "Refresh")}
+            </button>
+          </div>
+          {error && (
+            <p role="alert">
+              {t(
+                "Koneksi terputus. Memeriksa kembali secara otomatis.",
+                "Disconnected. Retrying automatically.",
+              )}
+            </p>
+          )}
+          {!ready && !error && <p>{t("Memuat Studio…", "Loading Studio…")}</p>}
+          {ready && (
+            <>
+              {page === "home" && (
+                <>
+                  {cards}
+                  <div className="split">
+                    <Chart history={l.history} />
+                    <Status
+                      error={error}
+                      info={info}
+                      health={h}
+                      metrics={m}
+                      uptime={l.uptime}
+                    />
+                  </div>
+                  <Tables tables={info.tables} short />
+                </>
+              )}
+              {page === "tables" &&
+                (selected ? (
+                  <Rows key={name} table={selected} />
+                ) : (
+                  <Tables tables={info.tables} />
+                ))}
+              {page === "metrics" && (
+                <>
+                  <Cards
+                    items={[
+                      [Activity, "CPU", m.cpu_seconds_total?.toFixed(3), "s"],
+                      [Layers, "Goroutine", m.goroutines],
+                      [
+                        Network,
+                        t("Koneksi sibuk", "Busy connections"),
+                        m.db_in_use,
+                      ],
+                      [HardDrive, "Heap", ...bytes(m.heap_bytes).split(" ")],
+                    ]}
+                  />
+                  <Chart history={l.history} />
+                  <Details
+                    title="PostgreSQL"
+                    items={[
+                      [t("Versi", "Version"), info.postgres],
+                      [t("Koneksi terbuka", "Open connections"), m.db_open],
+                      [t("Batas koneksi", "Connection limit"), m.db_max],
+                    ]}
+                  />
+                </>
+              )}
+              {page === "auth" && (
+                <>
+                  <Details
+                    title={t("Aktivitas akun", "Account activity")}
+                    items={[
+                      [t("Pengguna terdaftar", "Registered users"), info.users],
+                      [t("Sesi aktif", "Active sessions"), info.sessions],
+                    ]}
+                  />
+                  <Details
+                    title="Auth API"
+                    items={[
+                      ["POST", "/auth/v1/login"],
+                      ["GET", "/auth/v1/sessions"],
+                      ["DELETE", "/auth/v1/sessions/{id}"],
+                    ].map(([a, b]) => [b, a])}
+                  />
+                </>
+              )}
+              {page === "settings" && (
+                <>
+                  <Details
+                    title="Studio"
+                    items={[
+                      [
+                        t("Bahasa", "Language"),
+                        <select
+                          aria-label="Language"
+                          value={english ? "en" : "id"}
+                          onChange={(e) => {
+                            localStorage.lang = e.target.value;
+                            location.reload();
+                          }}
+                        >
+                          <option value="id">Bahasa Indonesia</option>
+                          <option value="en">English</option>
+                        </select>,
+                      ],
+                      [
+                        t("Tema", "Theme"),
+                        <button
+                          className="outline"
+                          onClick={() => theme(!dark)}
+                        >
+                          {dark ? t("Gelap", "Dark") : t("Terang", "Light")}
+                        </button>,
+                      ],
+                    ]}
+                  />
+                  <Details
+                    title="Core"
+                    items={[
+                      [t("Alamat", "Address"), location.origin],
+                      ["Database", info.name],
+                      ["PostgreSQL", info.postgres],
+                      ["Core", h.version],
+                    ]}
+                  />
+                </>
+              )}
+              {page === "docs" && (
+                <section className="card details">
+                  <h2>REST API</h2>
+                  <p>
+                    {t(
+                      "Gunakan kunci aplikasi atau JWT sesuai izin tabel. PATCH dan DELETE memerlukan semua kolom primary key.",
+                      "Use an app key or JWT according to table grants. PATCH and DELETE require every primary key field.",
+                    )}
+                  </p>
+                  {info.tables.map((v) => (
+                    <div key={v.name}>
+                      <a href={"#tables/" + v.name}>
+                        <Terminal />
+                        {v.name}
+                      </a>
+                      <pre>
+                        {'curl "' +
+                          location.origin +
+                          "/rest/v1/" +
+                          v.name +
+                          '?limit=20" -H "Authorization: Bearer $' +
+                          (v.app ? "SLB_API_KEY" : "ACCESS_TOKEN") +
+                          '"'}
+                      </pre>
+                    </div>
+                  ))}
+                  <a href="#auth">
+                    Auth API <ArrowRight />
+                  </a>
+                </section>
+              )}
+            </>
+          )}
+        </article>
+      </main>
+      {find !== null && (
+        <Dialog title={searchText} close={() => search(null)}>
+          <input
+            autoFocus
+            aria-label={searchText}
+            value={find}
+            onChange={(e) => search(e.target.value)}
+          />
+          <nav>
+            {[
+              ...Object.entries(pages),
+              ...(info?.tables || []).map((v) => [
+                "tables/" + v.name,
+                [v.name, Table2],
+              ]),
+            ]
+              .filter(([, [label]]) =>
+                label.toLowerCase().includes(find.toLowerCase()),
+              )
+              .map(([k, [label, Icon]]) => (
+                <a key={k} href={"#" + k} onClick={() => search(null)}>
+                  <Icon />
+                  {label}
+                </a>
+              ))}
+          </nav>
+        </Dialog>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById("root")).render(
+  <QueryClientProvider client={client}>
+    <App />
+  </QueryClientProvider>,
+);

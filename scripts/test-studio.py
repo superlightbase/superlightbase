@@ -1,0 +1,30 @@
+"""Check the embedded application and its local, read-only summary."""
+import json
+import re
+import sys
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+base = "http://127.0.0.1:" + sys.argv[1]
+with urlopen(base + "/", timeout=5) as response:
+    html = response.read().decode()
+    assert "Superlightbase Studio" in html
+    assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+assets = re.findall(r'"(/assets/[^"]+)"', html)
+assert any(url.endswith(".js") for url in assets)
+for url in assets:
+    assert urlopen(base + url, timeout=5).read(1)
+summary = json.load(urlopen(base + "/studio/overview", timeout=5))
+assert set(summary) == {"name", "size", "users", "sessions", "postgres", "tables"}
+tables = {item["name"]: item for item in summary["tables"]}
+assert set(tables) == {"categories", "products", "notes", "inventory"}
+assert tables["notes"]["rls"] and not tables["notes"]["app"]
+assert tables["products"]["app"] and tables["products"]["columns"][0]["generated"]
+assert json.load(urlopen(base + "/studio/live", timeout=5))["history"][-1]["bytes"] > 0
+try:
+    urlopen(Request(base + "/studio/overview", headers={"Host": "other.invalid"}), timeout=5)
+except HTTPError as error:
+    assert error.code == 403
+else:
+    raise AssertionError("Non-local host accepted")
+print("Studio passed")

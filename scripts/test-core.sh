@@ -73,6 +73,7 @@ CREATE POLICY store_filter ON slb_api.inventory USING (store=1);
 INSERT INTO slb_api.inventory VALUES (1,1,2),(2,1,5);
 CREATE FUNCTION slb_api.private_func(jsonb) RETURNS jsonb LANGUAGE sql AS 'SELECT $1';
 SQL
+python3 "$root/scripts/test-studio.py" "$1"
 python3 "$root/scripts/test-api.py" "$1"
 python3 "$root/scripts/test-auth.py" "$1" "$2"
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
