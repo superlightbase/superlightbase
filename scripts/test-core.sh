@@ -3,6 +3,13 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 unset SLB_API_KEY SLB_STORAGE_DIR
+export SLB_STORAGE_BACKEND=local
+if [ "${SLB_TEST_S3:-}" = 1 ]; then
+    case "${SLB_S3_BUCKET:-}" in
+        slb-test-*) export SLB_STORAGE_BACKEND=s3 ;;
+        *) echo "Use a disposable slb-test-* bucket" >&2; exit 1 ;;
+    esac
+fi
 binary=${1:-bin/slb}
 case "$binary" in
     /*) ;;
@@ -48,7 +55,7 @@ PY
 set -- $ports
 SLB_PORT="$1" "$binary" start 2>one.log &
 first=$!
-SLB_PORT="$2" "$binary" start 2>two.log &
+SLB_STORAGE_BACKEND=local SLB_PORT="$2" "$binary" start 2>two.log &
 second=$!
 ready(){
     for attempt in $(seq 1 100); do

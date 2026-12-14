@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.5.0
+## Core Go 0.5.1
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -40,7 +40,28 @@ curl -f -H "Authorization: Bearer $SLB_API_KEY" -H 'X-File-Name: laporan%20haria
 
 Metadata tersimpan di skema PostgreSQL `slb_storage`. Isi file berada di `data/core-storage` relatif terhadap direktori konfigurasi. Gunakan `storage_dir` atau variabel prioritas `SLB_STORAGE_DIR` untuk mengubah lokasi. Semua proses Core dengan database yang sama harus memakai direktori yang sama. Memindahkan lokasi memerlukan penyalinan file lama saat Core berhenti.
 
-Untuk mencadangkan, hentikan semua proses Core, simpan database dan direktori file sebagai satu set, lalu jalankan kembali Core. Gangguan saat penulisan atau penghapusan dapat menyisakan file tanpa metadata. Versi ini belum menyediakan pencadangan otomatis atau penyimpanan S3.
+Untuk mencadangkan, hentikan semua proses Core, simpan database dan direktori file sebagai satu set, lalu jalankan kembali Core. Gangguan saat penulisan atau penghapusan dapat menyisakan file tanpa metadata. Jika menggunakan S3, cadangkan juga objek dari bucket fisik. Pencadangan otomatis belum tersedia.
+
+#### S3 dan AWS Emulator
+
+Mode standar tetap lokal. Untuk menguji AWS Emulator di Raspberry Pi dari Mac, pastikan SSH dengan kunci dan host terverifikasi tersedia. Jalankan dari root proyek.
+
+```sh
+python3 scripts/studio-emulator.py --test
+python3 scripts/studio-emulator.py
+```
+
+Opsi `--test` memakai PostgreSQL sementara dan bucket acak yang dihapus setelah kosong. Tanpa opsi tersebut, skrip membuka [Studio S3](http://127.0.0.1:8091/#storage) pada port 8091 dengan database proyek yang sama. Perubahan izin dan metadata berlaku juga di port 8090. Gunakan `./bin/slb admin-token` di terminal lain. Ctrl+C menutup proses dan tunnel. Jalankan ulang skrip setelah emulator dimulai ulang.
+
+Skrip menggunakan SSH ke `pi@192.0.2.10` (ubah dengan `--host`), tunnel localhost 19297 ke port 9297, profil emulator di `~/.aws/emulator/9297` pada Pi dan AWS CLI di Pi. Kredensial emulator diteruskan dalam lingkungan proses Core dan CA disimpan sementara. Bucket privat `superlightbase-dev` dibuat bila diperlukan. Gunakan data uji saja. Jangan mengandalkan emulator untuk menyimpan file penting setelah kontainer berhenti.
+
+Untuk endpoint lain, siapkan satu bucket privat khusus (3–63 huruf kecil, angka dan tanda hubung) dengan akses PutObject, GetObject dan DeleteObject di `superlightbase/v1/*`. Endpoint harus mendukung HTTPS, path-style, SigV4 dan PUT kondisional dengan If-None-Match. Atur variabel berikut pada proses server sebelum menjalankan `./bin/slb start`.
+
+- `SLB_STORAGE_BACKEND=s3`, `SLB_S3_ENDPOINT` (URL HTTPS tanpa path), `SLB_S3_REGION`, `SLB_S3_BUCKET`.
+- `SLB_S3_ACCESS_KEY_ID`, `SLB_S3_SECRET_ACCESS_KEY`, dan bila perlu `SLB_S3_SESSION_TOKEN`. Gunakan pengelola rahasia. Jangan simpan kunci dalam kode, Studio atau Git.
+- `SLB_S3_CA_FILE` opsional untuk CA privat. Jika disetel, hanya CA di file ini yang dipercaya untuk S3.
+
+Bucket Studio adalah pengelompokan logis di PostgreSQL. Semua objek S3 memakai ID acak di satu bucket fisik. Unggahan baru mengikuti mode proses. File lokal lama tetap lokal. Identitas tujuan S3 mencakup endpoint beserta port, region dan bucket. Pertahankan ketiganya untuk mengakses file lama. Kegagalan akses S3 menghasilkan HTTP 503 tanpa pengalihan ke disk. Status /health hanya memeriksa PostgreSQL. File S3 memakai ruang sementara pada host selama transfer dan diverifikasi dengan SHA-256 saat diunduh. Transaksi PostgreSQL dan operasi objek terpisah sehingga gangguan bisa menyisakan objek atau metadata yang perlu direkonsiliasi.
 
 ### Log Explorer
 

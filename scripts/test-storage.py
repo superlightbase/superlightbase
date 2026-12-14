@@ -46,6 +46,8 @@ def call(path, key=admin, method="GET", data=None, status=200, name=None, server
         return json.load(res)
 
 
+s3 = os.environ.get("SLB_TEST_S3") == "1"
+assert call(base)["backend"] == ("s3" if s3 else "local")
 call(base, app, status=401)
 call(base, method="POST", data={"name": "reports"})
 call(base, method="POST", data={"name": "reports"}, status=409)
@@ -68,9 +70,20 @@ obj = call(files, method="POST", data=payload, name=filename, status=201)
 assert obj["sha256"] == hashlib.sha256(payload).hexdigest()
 assert obj["size"] == len(payload) and obj["name"] == filename
 call(files, method="POST", data=b"other", name=filename, status=409)
-assert list(root.iterdir()) == [root / obj["id"]]
+assert list(root.iterdir()) == ([] if s3 else [root / obj["id"]])
 item = "/" + obj["id"]
-assert call(files+item, server=replica) == payload
+if s3:
+    assert call(base)["files"][0]["backend"] == "s3"
+    call(files+item, server=replica, status=503)
+    call(files+item, server=replica, method="DELETE", status=503)
+    assert call(files+item) == payload
+    local = call(files, method="POST", name="local", data=payload, server=replica, status=201)
+    local_path = files + "/" + local["id"]
+    assert call(local_path) == payload
+    call(local_path, method="DELETE")
+    print("Mixed S3/local reads and unavailable target protection passed")
+else:
+    assert call(files+item, server=replica) == payload
 call(bucket, method="DELETE", status=409)
 call(bucket, method="PATCH", data={"access":"read"})
 assert call(api + item, app) == payload

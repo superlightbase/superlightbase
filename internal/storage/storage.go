@@ -1,4 +1,4 @@
-// Package storage keeps file metadata in PostgreSQL and bytes under one private root.
+// Package storage keeps file metadata in PostgreSQL and bytes on disk or in S3.
 package storage
 
 import (
@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -32,11 +33,16 @@ var bucketName = regexp.MustCompile("^[a-z][a-z0-9_-]{0,62}$")
 var objectID = regexp.MustCompile("^[A-Z2-7]{26}$")
 
 type Store struct {
-	db   *sql.DB
-	root *os.Root
+	db     *sql.DB
+	root   *os.Root
+	remote *remote
 }
 
 func Open(db *sql.DB, path string) (*Store, error) {
+	remote, err := configure()
+	if err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(path, 0700); err != nil {
 		return nil, err
 	}
@@ -44,7 +50,7 @@ func Open(db *sql.DB, path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db: db, root: root}, nil
+	return &Store{db: db, root: root, remote: remote}, nil
 }
 func (s *Store) Close() error { return s.root.Close() }
 
@@ -175,7 +181,7 @@ func (s *Store) list(w http.ResponseWriter, r *http.Request, name string, admin 
 		fail(w, 400, "Filter tidak valid.")
 		return
 	}
-	rows, err := s.db.QueryContext(r.Context(), `SELECT json_build_object('id',f.id,'name',f.name,'size',f.size_bytes,'created',f.created_at,'sha256',f.sha256,'restricted',f.restricted)
+	rows, err := s.db.QueryContext(r.Context(), `SELECT json_build_object('id',f.id,'name',f.name,'size',f.size_bytes,'created',f.created_at,'sha256',f.sha256,'restricted',f.restricted,'backend',split_part(f.target,':',1))
  FROM slb_storage.files f JOIN slb_storage.buckets b ON b.name=f.bucket
  WHERE f.bucket=$1 AND ($2 OR (b.access<>'private' AND NOT f.restricted)) AND strpos(lower(f.name),lower($3))>0
  ORDER BY f.created_at DESC,f.id LIMIT 21 OFFSET $4`, name, admin, q.Get("q"), offset)
@@ -202,6 +208,10 @@ func (s *Store) list(w http.ResponseWriter, r *http.Request, name string, admin 
 		result["bucket"] = name
 		result["buckets"] = buckets
 		result["max_size"] = MaxSize
+		result["backend"] = "local"
+		if s.remote != nil {
+			result["backend"] = "s3"
+		}
 	}
 	send(w, 200, result)
 }
@@ -224,23 +234,46 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 	var key [16]byte
 	rand.Read(key[:])
 	id := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(key[:])
-	f, err := s.root.OpenFile(id, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	target := "local"
+	var f *os.File
+	if s.remote == nil {
+		f, err = s.root.OpenFile(id, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	} else {
+		target = s.remote.target
+		f, err = os.CreateTemp("", "slb-upload-*")
+		if err == nil {
+			defer f.Close()
+			err = os.Remove(f.Name())
+		}
+	}
 	if err != nil {
 		report(w, err)
 		return
 	}
-	keep := false
+	keep, published := false, false
 	defer func() {
-		if !keep {
+		if keep {
+			return
+		}
+		if target == "local" {
 			s.root.Remove(id)
+		} else if published {
+			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+			defer cancel()
+			if err := s.removeRemote(ctx, target, id); err != nil {
+				slog.Warn("Pembersihan objek S3 gagal", "object", id)
+			}
 		}
 	}()
 	digest := sha256.New()
 	n, err := io.Copy(io.MultiWriter(f, digest), http.MaxBytesReader(w, r.Body, MaxSize))
-	if err == nil {
-		err = f.Sync()
+	var closeErr error
+	if s.remote == nil {
+		if err == nil {
+			err = f.Sync()
+		}
+		closeErr = f.Close()
 	}
-	closeErr := f.Close()
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		fail(w, 413, "Batas file 8 MiB.")
@@ -254,10 +287,17 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 		fail(w, 400, "File kosong.")
 		return
 	}
+	if s.remote != nil {
+		if err = s.remote.put(r.Context(), id, f, n); err != nil {
+			report(w, err)
+			return
+		}
+		published = true
+	}
 	// Check permissions again after streaming, before publishing metadata.
 	sum := hex.EncodeToString(digest.Sum(nil))
-	result, err := s.db.ExecContext(r.Context(), `INSERT INTO slb_storage.files(id,bucket,name,size_bytes,sha256,restricted)
- SELECT $1,name,$3,$4,$5,$6 FROM slb_storage.buckets WHERE name=$2 AND ($7 OR access='upload')`, id, b, name, n, sum, restricted == "true", admin)
+	result, err := s.db.ExecContext(r.Context(), `INSERT INTO slb_storage.files(id,bucket,name,size_bytes,sha256,restricted,target)
+ SELECT $1,name,$3,$4,$5,$6,$8 FROM slb_storage.buckets WHERE name=$2 AND ($7 OR access='upload')`, id, b, name, n, sum, restricted == "true", admin, target)
 	if err != nil {
 		// A transport failure may occur after PostgreSQL has committed. Don't
 		// remove a file on an uncertain commit.
@@ -275,16 +315,16 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 }
 
 func (s *Store) download(w http.ResponseWriter, r *http.Request, b, id string, admin bool) {
-	var name string
+	var name, target, sum string
 	var size int64
-	err := s.db.QueryRowContext(r.Context(), `SELECT f.name,f.size_bytes FROM slb_storage.files f
+	err := s.db.QueryRowContext(r.Context(), `SELECT f.name,f.size_bytes,f.target,f.sha256 FROM slb_storage.files f
  JOIN slb_storage.buckets b ON b.name=f.bucket WHERE f.bucket=$1 AND f.id=$2
- AND ($3 OR (b.access<>'private' AND NOT f.restricted))`, b, id, admin).Scan(&name, &size)
+ AND ($3 OR (b.access<>'private' AND NOT f.restricted))`, b, id, admin).Scan(&name, &size, &target, &sum)
 	if err != nil {
 		report(w, err)
 		return
 	}
-	f, err := s.root.Open(id)
+	f, err := s.openFile(r.Context(), target, id, size, sum)
 	if err != nil {
 		report(w, err)
 		return
@@ -346,13 +386,8 @@ func (s *Store) files(admin bool) http.HandlerFunc {
 			}
 			send(w, 200, map[string]bool{"ok": true})
 		case "DELETE":
-			err = s.db.QueryRowContext(r.Context(), "DELETE FROM slb_storage.files WHERE bucket=$1 AND id=$2 RETURNING id", b, id).Scan(&id)
-			if err != nil {
+			if err = s.deleteFile(r.Context(), b, id); err != nil {
 				report(w, err)
-				return
-			}
-			if err = s.root.Remove(id); err != nil && !errors.Is(err, os.ErrNotExist) {
-				fail(w, 503, "Metadata dihapus, file lokal gagal dihapus.")
 				return
 			}
 			send(w, 200, map[string]bool{"ok": true})

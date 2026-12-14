@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   HardDrive,
+  Cloud,
   Folder,
   FolderPlus,
   Upload,
@@ -152,8 +153,10 @@ export default function Storage({
       <section className="card">
         <header>
           <h2>
-            <HardDrive />
-            {t("Penyimpanan lokal", "Local storage")}
+            {manager.backend === "s3" ? <Cloud /> : <HardDrive />}
+            {manager.backend === "s3"
+              ? t("Unggahan ke S3", "Uploads to S3")
+              : t("Penyimpanan lokal", "Local storage")}
           </h2>
           {controls}
           <button
@@ -292,7 +295,12 @@ export default function Storage({
                     <span>
                       <b>{f.name}</b>
                       <small>
-                        {bytes(f.size)} · {date(f.created)}
+                        {f.backend === "s3"
+                          ? manager.backend === "s3"
+                            ? "S3"
+                            : t("S3 nonaktif", "S3 disabled")
+                          : t("Lokal", "Local")}{" "}
+                        · {bytes(f.size)} · {date(f.created)}
                       </small>
                     </span>
                     <span
@@ -317,7 +325,9 @@ export default function Storage({
                     <ChevronRight />
                   </button>
                   <button
-                    disabled={busy}
+                    disabled={
+                      busy || (f.backend === "s3" && manager.backend !== "s3")
+                    }
                     title={t("Unduh", "Download")}
                     aria-label={t("Unduh ", "Download ") + f.name}
                     onClick={() => download(f)}
@@ -326,7 +336,9 @@ export default function Storage({
                   </button>
                   <button
                     className="remove"
-                    disabled={busy}
+                    disabled={
+                      busy || (f.backend === "s3" && manager.backend !== "s3")
+                    }
                     title={t("Hapus", "Delete")}
                     aria-label={t("Hapus ", "Delete ") + f.name}
                     onClick={() => open("remove", f)}

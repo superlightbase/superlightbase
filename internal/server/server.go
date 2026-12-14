@@ -23,7 +23,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.5.0"
+const Version = "0.5.1"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -49,7 +49,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 	store, err := storage.Open(db, cfg.StorageDir)
 	if err != nil {
-		return errors.New("direktori storage tidak tersedia")
+		return fmt.Errorf("storage: %w", err)
 	}
 	defer store.Close()
 	applied, err := migrations.Apply(startup, db)
