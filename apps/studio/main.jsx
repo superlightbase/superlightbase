@@ -11,6 +11,7 @@ import {
   Users,
   Activity,
   BookOpen,
+  CodeXml,
   Settings,
   Database,
   Sun,
@@ -39,6 +40,7 @@ import "./style.css";
 import { request, t, bytes, Dialog, english } from "./common";
 import Chart from "./Chart";
 import Rows from "./Rows";
+import Developer from "./Developer";
 import Realtime from "./Realtime";
 import Admin from "./Admin";
 const Sql = React.lazy(() => import("./Sql"));
@@ -58,6 +60,7 @@ const pages = {
   security: [t("Keamanan", "Security"), ShieldCheck],
   backups: [t("Backup", "Backups"), Archive],
   logs: ["Log Explorer", ScrollText],
+  developer: ["Developer Center", CodeXml],
   docs: [t("Dokumentasi API", "API docs"), BookOpen],
   settings: [t("Pengaturan", "Settings"), Settings],
 };
@@ -519,6 +522,7 @@ function App() {
                   />
                 </>
               )}
+              {page === "developer" && <Developer tables={info.tables} />}
               {page === "docs" && (
                 <section className="card details">
                   <h2>REST API</h2>

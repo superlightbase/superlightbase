@@ -1,0 +1,183 @@
+.devCenter,
+.devGrid,
+.devFilters,
+.devPanel,
+.devInstall,
+.devResult {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.devCenter .card {
+  padding: 20px;
+}
+.devCenter h2,
+.devInstall > div + div,
+.devSwitch,
+.devEndpoint,
+.devCenter form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.devCenter h2 svg {
+  color: var(--blue);
+}
+.devCenter p {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.devInstall p {
+  margin-top: 6px;
+}
+.devInstall {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.devInstall > div + div,
+.devEndpoint {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 8px 12px;
+  justify-content: space-between;
+}
+.devCenter code,
+.devCenter pre {
+  font:
+    13px/1.65 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.devCenter pre {
+  margin: 0;
+  max-height: 460px;
+  white-space: pre-wrap;
+  min-width: 0;
+}
+.devFilters {
+  grid-template-columns: 1.5fr 1.25fr 1fr 1fr;
+}
+.devCenter label {
+  font-size: 13px;
+  font-weight: 580;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.devCenter :is(select, input, button) {
+  min-width: 0;
+  min-height: 44px;
+}
+.devCenter :is(select, input) {
+  width: 100%;
+  font-weight: 450;
+}
+.devGrid {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+}
+.devPanel {
+  align-content: start;
+}
+.devSwitch {
+  gap: 4px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 10px;
+}
+.devSwitch button {
+  flex: 1;
+  justify-content: center;
+  color: var(--dim);
+  background: transparent;
+  font-size: 13px;
+}
+.devSwitch button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--blue);
+  box-shadow: 0 1px 4px #09224118;
+}
+.devPanel > pre {
+  background: #101c30;
+  color: #e0edff;
+  padding: 18px;
+}
+.devTag,
+.devEndpoint b {
+  color: var(--green);
+  background: var(--mint);
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 620;
+}
+.devEndpoint {
+  justify-content: flex-start;
+  padding: 12px;
+}
+.devCenter form {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.devCenter form label {
+  flex: 1 1 165px;
+}
+.devCenter form button {
+  justify-content: center;
+}
+.devResult {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.devResult h3 {
+  font-size: 14px;
+}
+.devResult p {
+  text-align: center;
+  padding: 38px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.devError {
+  color: #b92922;
+  background: #ffece9;
+  padding: 4px;
+}
+.devCenter :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@media (max-width: 1200px) {
+  .devInstall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1050px) {
+  .devGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .devFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .devCenter .card {
+    padding: 14px;
+  }
+  .devCenter header {
+    flex-wrap: wrap;
+  }
+  .devSwitch button {
+    padding: 3px;
+    font-size: 12px;
+  }
+  .devCenter form button {
+    width: 100%;
+  }
+  .devCenter input {
+    font-size: 16px;
+  }
+}
