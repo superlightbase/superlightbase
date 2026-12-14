@@ -1,5 +1,18 @@
 # Superlightbase
 
+## SDK JavaScript dan TypeScript 0.7.0
+
+[Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
+
+Untuk membangun paket dan menguji SDK dengan dua proses Core, siapkan binary Core sesuai langkah di bawah lalu jalankan dari root proyek.
+
+```sh
+(cd packages/sdk && npm ci && npm test && npm pack)
+SLB_TEST_SDK=1 sh scripts/test-core.sh
+```
+
+Untuk pengujian S3 dengan emulator Raspberry Pi, gunakan `SLB_TEST_SDK=1 python3 scripts/studio-emulator.py --test`.
+
 ## Core Go 0.6.1
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.

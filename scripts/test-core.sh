@@ -97,6 +97,9 @@ python3 "$root/scripts/test-admin.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-storage.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-backups.py" "$1" "$binary"
 "$client" "$1" "$2" "$binary" "$first"
+if [ "${SLB_TEST_SDK:-}" = 1 ]; then
+    node "$root/packages/sdk/test/integration.mjs" "$1" "$2" "$binary"
+fi
 python3 "$root/scripts/test-security.py" "$1" "$2" "$binary"
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
 curl -fsS --noproxy '*' "http://127.0.0.1:$1/metrics" | grep '"db_max":10'

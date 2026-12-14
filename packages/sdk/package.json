@@ -1,0 +1,24 @@
+{
+  "name": "@superlightbase/sdk",
+  "version": "0.7.0",
+  "type": "module",
+  "description": "JavaScript and TypeScript client for Superlightbase Core",
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test test/unit.mjs && tsc --strict --noEmit --target es2022 --module nodenext test/types.ts"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
