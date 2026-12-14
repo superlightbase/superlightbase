@@ -39,26 +39,37 @@ func (s *Service) registerConfigured(ctx context.Context) error {
 // AppAccess returns (is app, response already written). JWT and admin tokens
 // bypass this path. A configured key must also match the current process.
 func (s *Service) AppAccess(w http.ResponseWriter, r *http.Request) (bool, bool) {
-	header := r.Header.Get("Authorization")
+	app, retry, err := s.CheckApp(r.Context(), r.Header.Get("Authorization"), true)
+	if err != nil {
+		if retry > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(retry))
+		}
+		reply(w, nil, err)
+		return false, true
+	}
+	return app, false
+}
+
+// CheckApp charges the initial subscription, but not periodic revocation checks.
+func (s *Service) CheckApp(parent context.Context, header string, charge bool) (bool, int, error) {
 	key, ok := strings.CutPrefix(header, "Bearer ")
 	configured := s.IsApp(header)
 	if !ok || !configured && (!strings.HasPrefix(key, appPrefix) || len(key) != len(appPrefix)+43) {
-		return false, false
+		return false, 0, nil
 	}
 	sum := sha256.Sum256([]byte(key))
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
 	defer cancel()
 	var rpm int
 	err := s.db.QueryRowContext(ctx, "SELECT rpm FROM slb_auth.app_keys WHERE digest=$1 AND configured=$2 AND revoked_at IS NULL", sum[:], configured).Scan(&rpm)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, false
+		return false, 0, nil
 	}
 	if err != nil {
-		reply(w, nil, err)
-		return false, true
+		return false, 0, err
 	}
-	if rpm == 0 {
-		return true, false
+	if !charge || rpm == 0 {
+		return true, 0, nil
 	}
 	// A single row lock serializes the quota across Core processes.
 	var allowed bool
@@ -71,19 +82,16 @@ func (s *Service) AppAccess(w http.ResponseWriter, r *http.Request) (bool, bool)
 		var seconds int
 		err = s.db.QueryRowContext(ctx, "SELECT greatest(1,ceil(extract(epoch FROM window_start+interval '1 minute'-now()))::int) FROM slb_auth.app_keys WHERE digest=$1 AND revoked_at IS NULL", sum[:]).Scan(&seconds)
 		if errors.Is(err, sql.ErrNoRows) {
-			return false, false
+			return false, 0, nil
 		}
 		if err == nil {
-			w.Header().Set("Retry-After", strconv.Itoa(seconds))
-			reply(w, nil, busy)
-			return false, true
+			return false, seconds, busy
 		}
 	}
 	if err != nil {
-		reply(w, nil, err)
-		return false, true
+		return false, 0, err
 	}
-	return allowed, false
+	return allowed, 0, nil
 }
 
 func (s *Service) audit(w http.ResponseWriter, r *http.Request, next http.Handler, digest [32]byte) {

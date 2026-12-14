@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.5.4
+## Core Go 0.6.0
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -14,7 +14,7 @@ Jalankan `./bin/slb start` dari direktori yang memuat `slb.json`. Gunakan `--con
 
 Saat start, Core mengunci migrasi, mencatat versi di public.slb_migrations dan membuat skema slb. Akun perlu hak membuat skema dan tabel. Server hanya menerima koneksi dari 127.0.0.1. Periksa status melalui `curl http://127.0.0.1:8090/health` (200 siap, 503 jika PostgreSQL terputus). `/metrics` memberi JSON berisi heap Go dalam byte, CPU kumulatif dalam detik, goroutine dan statistik pool. Log JSON dikirim ke stderr. Ctrl+C atau SIGTERM memberi waktu hingga delapan detik untuk menuntaskan permintaan.
 
-Build menghasilkan CLI lokal dan dua executable Linux (ARM64 dan AMD64) beserta SHA256SUMS di bin/. Jalankan `sh scripts/test-core.sh` untuk uji integrasi dengan klaster sementara, menggunakan Python 3, curl dan alat PostgreSQL dalam PATH. Kode CLI ada di cmd/slb, konfigurasi dan server di internal/, SQL tertanam di migrations/. Uji [POS](benchmarks/pos/README.md) dan [performa Pi](benchmarks/pi/README.md) memakai prototipe eksperimen terpisah.
+Build menghasilkan CLI lokal dan dua executable Linux (ARM64 dan AMD64) beserta SHA256SUMS di bin/. Jalankan `sh scripts/test-core.sh` untuk uji integrasi dengan klaster sementara, menggunakan Go, Python 3, curl, ps dan alat PostgreSQL dalam PATH. Untuk mesin tanpa Go, kompilasi klien uji dari ./scripts/realtime untuk platform tujuan dan berikan jalur executable sebagai argumen kedua sesudah jalur Core. Kode CLI ada di cmd/slb, konfigurasi dan server di internal/, SQL tertanam di migrations/. Uji [POS](benchmarks/pos/README.md) dan [performa Pi](benchmarks/pi/README.md) memakai prototipe eksperimen terpisah.
 
 ### Superlightbase Studio
 
@@ -24,6 +24,29 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 - Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
 - Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
+
+### Realtime
+
+Buka [Realtime Inspector](http://127.0.0.1:8090/#realtime) di Studio. Pilih satu tabel `slb_api` dengan primary key dan hak SELECT eksplisit. Masukkan kunci aplikasi atau JWT pengguna sesuai izin tabel. Token admin ditolak. Setelah status Terhubung, ubah data dari tab lain, REST atau SQL. Klik event untuk melihat rinciannya. Jeda tampilan tetap menerima event. Inspector menyimpan 100 event terakhir dalam memori dan membersihkannya saat koneksi berakhir.
+
+WebSocket `/realtime/v1` menggunakan satu tabel per koneksi. Kirim kredensial hanya dalam pesan awal dalam 5 detik, maksimal 4096 byte. Contoh ini dijalankan dari origin Studio dengan token dari aplikasi klien.
+
+```js
+function pantau(table, token, onEvent) {
+  const url = new URL("/realtime/v1", location.href)
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:"
+  const socket = new WebSocket(url)
+  socket.onopen = () => socket.send(JSON.stringify({table, token}))
+  socket.onmessage = ({data}) => onEvent(JSON.parse(data))
+  return socket
+}
+```
+
+- `READY` berisi table dan visible (jumlah baris terlihat) sebagai titik awal. Ambil isi awal dengan REST bila diperlukan. Setelah itu, `INSERT` dan `UPDATE` berisi key dan record terbaru. `DELETE` hanya memuat key yang sebelumnya terlihat. Perubahan primary key bisa menghasilkan pasangan INSERT dan DELETE.
+- Core membandingkan hasil SELECT tiap detik selama koneksi aktif, memakai role dan identitas transaksi REST. Perubahan cakupan RLS juga bisa mengakibatkan INSERT atau DELETE. Event menunjukkan selisih antarpembacaan. Perubahan cepat dapat tergabung atau hilang. Urutan commit dan pemutaran ulang tidak tersedia. Setelah koneksi terputus, sambungkan kembali dan muat ulang data dengan REST.
+- Setiap koneksi menghitung satu permintaan untuk kuota API key. Core memeriksa ulang kunci atau sesi pada setiap siklus. Kode penutupan 4401 menandakan kredensial tidak berlaku, 4403 tabel tidak tersedia, 4409 ukuran melampaui batas, 4429 kuota habis dan 1011 gangguan layanan.
+- Maksimal 32 koneksi per proses. Per langganan, batasnya 500 baris yang terlihat, 128 KiB JSON per baris dan 2 MiB total. Gunakan untuk tabel kecil. Beban SELECT meningkat seiring jumlah pelanggan dan ukuran data. `GET /metrics` memuat realtime.subscriptions, realtime.events dan realtime.limit per proses.
+- Uji singkat Raspberry Pi 4 ARM64 dengan 8 koneksi selama 5,05 detik pada tabel inventory (satu baris terlihat per koneksi) mencatat RSS Core 67.276 KiB, heap Go 20,23 MiB dan CPU Core 2,91% dari satu inti. Sampel setelah tes integrasi ini tidak mengukur PostgreSQL, proses klien atau kapasitas maksimum.
 
 ### Keamanan dan akses
 

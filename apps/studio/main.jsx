@@ -23,6 +23,7 @@ import {
   ShieldOff,
   Network,
   HardDrive,
+  Radio,
   Archive,
   Clock3,
   Search,
@@ -38,6 +39,7 @@ import "./style.css";
 import { request, t, bytes, Dialog, english } from "./common";
 import Chart from "./Chart";
 import Rows from "./Rows";
+import Realtime from "./Realtime";
 import Admin from "./Admin";
 const Sql = React.lazy(() => import("./Sql"));
 
@@ -51,6 +53,7 @@ const pages = {
   sql: [t("Editor SQL", "SQL Editor"), Terminal],
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
+  realtime: ["Realtime", Radio],
   storage: ["Storage", HardDrive],
   security: [t("Keamanan", "Security"), ShieldCheck],
   backups: [t("Backup", "Backups"), Archive],
@@ -431,6 +434,7 @@ function App() {
                   <Sql tables={info.tables} />
                 </React.Suspense>
               )}
+              {page === "realtime" && <Realtime tables={info.tables} />}
               {page === "metrics" && (
                 <>
                   <Cards

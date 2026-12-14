@@ -32,7 +32,7 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
 		header := r.Header.Get("Authorization")
-		role := "SET LOCAL ROLE slb_api_user"
+
 		var userID string
 		app, done := sessions.AppAccess(w, r)
 		if done {
@@ -50,7 +50,6 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 				return
 			}
 			userID = user.ID
-			role = "SET LOCAL ROLE slb_authenticated"
 		}
 		query, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
@@ -81,15 +80,7 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 			return
 		}
 		defer tx.Rollback()
-		if _, err = tx.ExecContext(ctx, role); err != nil {
-			fail(w, 503, "Role API belum siap")
-			return
-		}
-		if _, err = tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
-			report(w, err)
-			return
-		}
-		if _, err = tx.ExecContext(ctx, "SELECT set_config('slb.user_id',$1,true)", userID); err != nil {
+		if err = applyIdentity(ctx, tx, userID); err != nil {
 			report(w, err)
 			return
 		}
@@ -186,4 +177,20 @@ func execute(ctx context.Context, tx *sql.Tx, method, table, function string, q 
 		return meta.list(ctx, tx, q)
 	}
 	return meta.write(ctx, tx, method, q, body)
+}
+
+// Both REST and Realtime must bind the same transaction-local role and user.
+func applyIdentity(ctx context.Context, tx *sql.Tx, userID string) error {
+	role := "SET LOCAL ROLE slb_api_user"
+	if userID != "" {
+		role = "SET LOCAL ROLE slb_authenticated"
+	}
+	if _, err := tx.ExecContext(ctx, role); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "SELECT set_config('slb.user_id',$1,true)", userID)
+	return err
 }

@@ -11,6 +11,11 @@ if [ "${SLB_TEST_S3:-}" = 1 ]; then
     esac
 fi
 binary=${1:-bin/slb}
+client=${2:-}
+case "$client" in
+    ""|/*) ;;
+    *) client="$PWD/$client" ;;
+esac
 case "$binary" in
     /*) ;;
     *) binary="$PWD/$binary" ;;
@@ -33,6 +38,10 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
+if [ -z "$client" ]; then
+    client="$work/check-realtime"
+    (cd "$root" && go build -o "$client" ./scripts/realtime)
+fi
 initdb -D pg -U tester -A trust --locale=C -E UTF8 >/dev/null
 start_db() {
     pg_ctl -D pg -l pg.log -o "-p 5432 -k $work -c listen_addresses='' -c unix_socket_permissions=0700" -w start
@@ -86,6 +95,7 @@ python3 "$root/scripts/test-auth.py" "$1" "$2"
 python3 "$root/scripts/test-admin.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-storage.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-backups.py" "$1" "$binary"
+"$client" "$1" "$2" "$binary" "$first"
 python3 "$root/scripts/test-security.py" "$1" "$2" "$binary"
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
 curl -fsS --noproxy '*' "http://127.0.0.1:$1/metrics" | grep '"db_max":10'

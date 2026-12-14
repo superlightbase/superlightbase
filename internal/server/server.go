@@ -23,7 +23,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.5.4"
+const Version = "0.6.0"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -95,6 +95,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 	store.MountApp(router, sessions.AppAccess)
 	sessions.Mount(router)
 	api.Mount(router, db, sessions)
+	realtime := api.MountRealtime(ctx, router, db, sessions)
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
@@ -109,7 +110,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 		var mem runtime.MemStats
 		runtime.ReadMemStats(&mem)
 		pool := db.Stats()
-		metrics := map[string]any{"heap_bytes": mem.HeapAlloc, "goroutines": runtime.NumGoroutine(), "db_open": pool.OpenConnections, "db_in_use": pool.InUse, "db_max": pool.MaxOpenConnections}
+		metrics := map[string]any{"heap_bytes": mem.HeapAlloc, "goroutines": runtime.NumGoroutine(), "db_open": pool.OpenConnections, "db_in_use": pool.InUse, "db_max": pool.MaxOpenConnections, "realtime": realtime.Stats()}
 		var usage syscall.Rusage
 		if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) == nil {
 			metrics["cpu_seconds_total"] = float64(usage.Utime.Nano()+usage.Stime.Nano()) / 1e9
