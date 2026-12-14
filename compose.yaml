@@ -1,0 +1,95 @@
+name: superlightbase
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    <<: *service
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses=", "-c", "max_connections=40"]
+    environment:
+      POSTGRES_DB: superlightbase
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--auth-local=scram-sha-256"
+    secrets: [postgres_password, owner_password]
+    volumes:
+      - database:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/10-slb.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'test "$$(head -1 "$$PGDATA/postmaster.pid")" = 1 && pg_isready -q -U postgres -d superlightbase']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+    stop_grace_period: 40s
+
+  gateway:
+    <<: *service
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      SLB_HOST: ${SLB_HOST:-127.0.0.1}
+    ports:
+      - "${SLB_BIND:-127.0.0.1}:8443:8443"
+      - "127.0.0.1:18090:18090"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:18090/health"]
+      interval: 15s
+      timeout: 4s
+      retries: 4
+      start_period: 30s
+
+  core:
+    <<: *service
+    image: superlightbase/core:0.9.5
+    build:
+      context: .
+    network_mode: service:gateway
+    depends_on:
+      db:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+        restart: true
+    environment:
+      SLB_DATABASE_PASSWORD_FILE: /run/secrets/owner_password
+      SLB_API_KEY_FILE: /run/secrets/api_key
+      SLB_STORAGE_BACKEND: local
+      GOMEMLIMIT: 384MiB
+    secrets: [owner_password, api_key]
+    volumes:
+      - socket:/var/run/postgresql:ro
+      - storage:/srv/slb
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
+
+volumes:
+  database:
+  socket:
+  storage:
+  certificates:
+  caddy_config:
+
+secrets:
+  postgres_password:
+    file: ./deploy/secrets/postgres_password
+  owner_password:
+    file: ./deploy/secrets/owner_password
+  api_key:
+    file: ./deploy/secrets/api_key

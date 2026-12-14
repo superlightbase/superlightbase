@@ -26,6 +26,10 @@ Use Studio #webhooks or the admin API under /studio/admin/webhooks. A server ope
 
 Validate X-SLB-Signature as sha256= followed by the lowercase hex HMAC-SHA256 over the ASCII X-SLB-Timestamp, a dot and the original body bytes. Compare in constant time. Check timestamp freshness and deduplicate using the signed body id. Return 2xx after durable acceptance. Changes are delivered at least once while retries remain and may arrive out of order. Inspect pending, retry, sending, delivered and failed states. A modified destination URL requires re-registration.
 
+## Container deployments (0.9.5+)
+
+Read deploy/README.md before deployment. Use scripts/build-core.sh and scripts/package-deploy.sh. Only transfer the release bundle. Preserve existing .env, private deploy/secrets and volumes. Run sh deploy/up.sh on the authorized Linux host and verify with docker compose ps and python3 deploy/verify.py HOST. The API uses a local CA on port 8443. Verify the public CA obtained over SSH. Studio and metrics use host loopback 18090 through an SSH tunnel. Never forward Studio publicly. Use docker compose exec -T core slb healthcheck. Distinguish health throughput from application workload benchmarks. The database owner cannot create a new restore database by default.
+
 ## Verification
 
 - Build Studio and Core with `sh scripts/build-core.sh`. This also produces Linux ARM64 and AMD64 binaries. Verify checksums in bin.

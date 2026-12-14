@@ -1,0 +1,6 @@
+{
+  "database_url": "postgresql://slb_core@localhost/superlightbase?host=/var/run/postgresql&sslmode=disable",
+  "port": 8090,
+  "max_connections": 10,
+  "storage_dir": "/srv/slb/storage"
+}

@@ -1,0 +1,28 @@
+{
+ admin off
+ default_sni {$SLB_HOST}
+ auto_https disable_redirects
+ skip_install_trust
+}
+
+https://{$SLB_HOST}:8443 {
+ tls internal
+ @api path /health /auth/v1/* /rest/v1/* /storage/v1/* /realtime/v1
+ handle @api {
+  reverse_proxy 127.0.0.1:8090
+ }
+ handle {
+  respond 404
+ }
+}
+
+# Published only on the Docker host loopback for an SSH tunnel.
+http://:18090 {
+ @local host 127.0.0.1 localhost
+ handle @local {
+  reverse_proxy 127.0.0.1:8090
+ }
+ handle {
+  respond 403
+ }
+}

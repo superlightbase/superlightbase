@@ -98,7 +98,11 @@ Contoh argumen `query_records` adalah `{"table":"products","equal":{"stock":"1"}
 Audit panggilan alat tersimpan di `~/.local/state/superlightbase/mcp.jsonl` (0600), dapat diubah dengan `--audit-file`. Setiap entri berisi waktu UTC, nama alat dan hasil. Jika penulisan audit gagal, hasil alat ditahan. Jalankan `sh scripts/test-core.sh` setelah build untuk menguji protokol, izin, RLS dan audit pada klaster sementara.
 
 
-## Core Go 0.9.4
+## Deployment Docker 0.9.5
+
+Ikuti [panduan deployment](deploy/README.md) untuk Linux ARM64 dan AMD64. Jalankan `sh scripts/build-core.sh` lalu `sh scripts/package-deploy.sh`. Ekstrak `bin/superlightbase-deploy.tar.gz` pada server dan jalankan `sh deploy/up.sh` dari direktori hasil ekstraksi. Paket memuat biner, Dockerfile, Compose, konfigurasi Caddy serta pemeriksaan kesehatan dan benchmark. Ia tidak menyertakan database atau rahasia. Secara bawaan HTTPS menggunakan CA internal dan bind loopback. Gunakan `slb healthcheck --port 8090` untuk menguji kesiapan Core lokal.
+
+## Core Go 0.9.5
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 

@@ -1,0 +1,10 @@
+**
+!bin/
+bin/*
+!bin/slb-linux-amd64
+!bin/slb-linux-arm64
+!deploy/
+deploy/*
+!deploy/core.json
+!deploy/state/
+!deploy/state/.keep
