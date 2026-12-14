@@ -93,9 +93,11 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 					return
 				}
 				w.Header().Set("X-Admin-TTL", strconv.Itoa(ttl))
-				next.ServeHTTP(w, r.WithContext(ctx))
+				s.audit(w, r.WithContext(ctx), next, digest)
 			})
 		})
+		r.Get("/security", s.accessOverview)
+		r.Post("/security/keys/{action}", s.changeKey)
 		schema.Mount(r, s.db)
 		store.MountAdmin(r)
 		r.Get("/logs", logs)

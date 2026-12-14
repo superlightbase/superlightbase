@@ -52,6 +52,7 @@ const pages = {
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
   storage: ["Storage", HardDrive],
+  security: [t("Keamanan", "Security"), ShieldCheck],
   backups: [t("Backup", "Backups"), Archive],
   logs: ["Log Explorer", ScrollText],
   docs: [t("Dokumentasi API", "API docs"), BookOpen],
@@ -458,6 +459,7 @@ function App() {
               {(page === "auth" ||
                 page === "schema" ||
                 page === "logs" ||
+                page === "security" ||
                 page === "backups" ||
                 page === "storage") && (
                 <Admin
@@ -465,6 +467,7 @@ function App() {
                   schema={page === "schema"}
                   logs={page === "logs"}
                   storage={page === "storage"}
+                  security={page === "security"}
                   backups={page === "backups"}
                   info={info}
                   refresh={refresh}

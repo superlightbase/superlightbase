@@ -34,7 +34,11 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 		header := r.Header.Get("Authorization")
 		role := "SET LOCAL ROLE slb_api_user"
 		var userID string
-		if !sessions.IsApp(header) {
+		app, done := sessions.AppAccess(w, r)
+		if done {
+			return
+		}
+		if !app {
 			user, err := sessions.Verify(ctx, header)
 			if err != nil {
 				if auth.InvalidSession(err) {

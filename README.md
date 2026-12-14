@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.5.3
+## Core Go 0.5.4
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -24,6 +24,17 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 - Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
 - Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
+
+### Keamanan dan akses
+
+Buka [Keamanan](http://127.0.0.1:8091/#security) dengan token dari `./bin/slb admin-token`. Proses Core yang memakai database yang sama berbagi kunci Studio, kuota dan riwayat admin.
+
+- **Kunci API** mendukung nama, batas permintaan, rotasi dan pencabutan. Core hanya menyimpan digest SHA-256 kunci Studio. Nilai aslinya muncul sekali. Simpan di pengelola rahasia dan gunakan melalui `Authorization: Bearer <kunci>` di aplikasi server. Semua kunci aplikasi menjalankan role `slb_api_user` untuk REST dan mengikuti izin Storage yang sama. Nama berbeda tidak memberikan izin berbeda.
+- Kunci lama dari konfigurasi tetap aktif tanpa batas per kunci hingga diubah. Rotasi mencabut kunci lama dan membuat pengganti dengan nama serta batas yang sama dalam satu transaksi. Pencabutan dan rotasi membutuhkan konfirmasi ID di Studio dan tidak mengubah `slb.json`. Restart tidak mengaktifkan kembali kunci yang dicabut pada database tersebut. Untuk beralih tanpa jeda, buat kunci terpisah, perbarui klien lalu cabut yang lama. Gunakan kunci Studio langsung dari klien server. Awalan `slb_app_` dan `slb_admin_` dicadangkan sehingga tidak bisa dipakai untuk `SLB_API_KEY` atau `api_key` Core.
+- Batas 1–100000 permintaan berlaku pada jendela 60 detik sejak permintaan pertama. Nilai 0 menonaktifkan batas per kunci. Mengubah batas mengatur ulang penghitung. REST, Editor SQL, Storage dan pendaftaran berbagi kuota, termasuk permintaan dengan kunci sah yang gagal saat validasi berikutnya. Respons 429 menyertakan Retry-After untuk kuota ini. Pembatasan autentikasi terpisah tetap berlaku.
+- **Kebijakan RLS** menampilkan tabel `slb_api`, status RLS, role, perintah, USING dan WITH CHECK secara baca saja. Tinjau juga GRANT, kepemilikan tabel dan hak role untuk menentukan akses efektif.
+- **Aktivitas admin** menampilkan 50 permintaan perubahan terbaru yang lolos autentikasi admin. PostgreSQL menyimpan waktu, pengenal sesi pendek, metode, pola rute dan status HTTP. Riwayat tidak merekam isi permintaan atau kunci asli. Status 202 hanya menyatakan pekerjaan diterima. Pencatatan berlangsung setelah respons dan bisa gagal secara terpisah. Data lama tidak dibersihkan otomatis.
+- Backup mengecualikan tabel data kunci aplikasi, termasuk status pencabutan dan kuota. Saat memulai database hasil restore gunakan kunci konfigurasi baru dan terbitkan ulang kunci aplikasi. Hindari memakai kembali konfigurasi yang pernah dicabut.
 
 ### Storage
 

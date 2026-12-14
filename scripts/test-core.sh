@@ -86,6 +86,7 @@ python3 "$root/scripts/test-auth.py" "$1" "$2"
 python3 "$root/scripts/test-admin.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-storage.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-backups.py" "$1" "$binary"
+python3 "$root/scripts/test-security.py" "$1" "$2" "$binary"
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
 curl -fsS --noproxy '*' "http://127.0.0.1:$1/metrics" | grep '"db_max":10'
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM public.slb_migrations WHERE version_id=1 AND is_applied')" = 1

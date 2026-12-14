@@ -448,10 +448,14 @@ func (s *Store) MountAdmin(r chi.Router) {
 	r.Delete("/storage/{bucket}/files/{id}", handle)
 }
 
-func (s *Store) MountApp(r chi.Router, authorized func(string) bool) {
+func (s *Store) MountApp(r chi.Router, authorized func(http.ResponseWriter, *http.Request) (bool, bool)) {
 	files := s.files(false)
 	handler := func(w http.ResponseWriter, r *http.Request) {
-		if !authorized(r.Header.Get("Authorization")) {
+		app, done := authorized(w, r)
+		if done {
+			return
+		}
+		if !app {
 			fail(w, 401, "Kunci aplikasi tidak valid.")
 			return
 		}

@@ -23,7 +23,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.5.3"
+const Version = "0.5.4"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -92,7 +92,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 	monitor.record()
 	go monitor.run(ctx)
 	mountStudio(router, db, monitor, sessions, logs, store)
-	store.MountApp(router, sessions.IsApp)
+	store.MountApp(router, sessions.AppAccess)
 	sessions.Mount(router)
 	api.Mount(router, db, sessions)
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {

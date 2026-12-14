@@ -139,6 +139,8 @@ func reply(w http.ResponseWriter, value any, err error) {
 			status, message = 400, "Periksa isian, format email dan kata sandi (minimal 12 karakter)"
 		case unauthorized:
 			status, message = 401, "Kredensial atau sesi tidak valid"
+		case staleKey:
+			status, message = 409, "Kunci tidak aktif atau tidak ditemukan"
 		case duplicate:
 			status, message = 409, "Email sudah terdaftar"
 		case busy:
@@ -156,9 +158,15 @@ func (s *Service) Mount(router chi.Router) {
 	limit := rate.NewLimiter(1, 10)
 	passwordHandler := func(mode credentialMode) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if mode == signupMode && !s.IsApp(r.Header.Get("Authorization")) {
-				reply(w, nil, unauthorized)
-				return
+			if mode == signupMode {
+				app, done := s.AppAccess(w, r)
+				if done {
+					return
+				}
+				if !app {
+					reply(w, nil, unauthorized)
+					return
+				}
 			}
 			if !limit.Allow() {
 				reply(w, nil, busy)

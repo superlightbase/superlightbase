@@ -107,7 +107,7 @@ func (m *backups) pack(ctx context.Context, conn *pgx.Conn, dir, id string, out 
 	}
 	dump := filepath.Join(dir, "database.dump")
 	args := []string{"--no-password", "--format=custom", "--snapshot=" + snapshot, "--file=" + dump}
-	for _, table := range []string{"studio_admin_tokens", "signing_key", "sessions", "refresh_tokens"} {
+	for _, table := range []string{"app_keys", "studio_admin_tokens", "signing_key", "sessions", "refresh_tokens"} {
 		args = append(args, "--exclude-table-data=slb_auth."+table)
 	}
 	if err = m.command(ctx, m.pg.Database, "pg_dump", args...).Run(); err != nil {

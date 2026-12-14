@@ -40,6 +40,9 @@ func New(ctx context.Context, db *sql.DB, key string) (*Service, error) {
 	}
 	s := &Service{db: db, key: key, hashing: make(chan struct{}, 2)}
 	err := db.QueryRowContext(ctx, "SELECT secret FROM slb_auth.signing_key WHERE singleton").Scan(&s.secret)
+	if err == nil {
+		err = s.registerConfigured(ctx)
+	}
 	return s, err
 }
 
