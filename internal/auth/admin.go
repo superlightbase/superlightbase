@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/time/rate"
 	"superlightbase/internal/schema"
+	"superlightbase/internal/storage"
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -68,7 +69,7 @@ func (s *Service) accounts(ctx context.Context, search string, offset int) ([]ac
 	return list, rows.Err()
 }
 
-func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc) {
+func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *storage.Store) {
 	limit := rate.NewLimiter(1, 10)
 	router.Route("/studio/admin", func(r chi.Router) {
 		r.Use(func(next http.Handler) http.Handler {
@@ -96,6 +97,7 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc) {
 			})
 		})
 		schema.Mount(r, s.db)
+		store.MountAdmin(r)
 		r.Get("/logs", logs)
 		r.Delete("/token", func(w http.ResponseWriter, r *http.Request) {
 			digest := sha256.Sum256([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))

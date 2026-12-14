@@ -17,6 +17,7 @@ import "./admin.css";
 
 import Schema from "./Schema";
 import Logs from "./Logs";
+import Storage from "./Storage";
 const command = "./bin/slb admin-token";
 const date = (value) =>
   new Date(value).toLocaleString(english ? "en-GB" : "id-ID", {
@@ -31,7 +32,7 @@ const expired = t(
   "Invalid or expired admin token. Generate a new token.",
 );
 
-function Unlock({ busy, unlock, schema, logs }) {
+function Unlock({ busy, unlock, schema, logs, storage }) {
   const [copied, copy] = useState(false);
   return (
     <section className="card unlock">
@@ -41,20 +42,25 @@ function Unlock({ busy, unlock, schema, logs }) {
         </div>
         <h2>{t("Akses administrator", "Administrator access")}</h2>
         <p>
-          {logs
+          {storage
             ? t(
-                "Lihat riwayat permintaan API dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                "View API request history with an admin token. Run this command in your project directory. Tokens last 15 minutes.",
+                "Kelola bucket, file dan izin dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                "Manage buckets, files and access with an admin token. Run this command in the project directory. Tokens last 15 minutes.",
               )
-            : schema
+            : logs
               ? t(
-                  "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                  "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
+                  "Lihat riwayat permintaan API dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                  "View API request history with an admin token. Run this command in your project directory. Tokens last 15 minutes.",
                 )
-              : t(
-                  "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
-                  "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
-                )}
+              : schema
+                ? t(
+                    "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                    "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
+                  )
+                : t(
+                    "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
+                    "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
+                  )}
         </p>
         <div className="command">
           <code>{command}</code>
@@ -111,6 +117,7 @@ export default function Admin({
   refreshRef,
   schema = false,
   logs = false,
+  storage = false,
 }) {
   const [manager, show] = useState(null),
     [busy, wait] = useState(false),
@@ -141,21 +148,41 @@ export default function Admin({
     },
     [],
   );
-  async function api(path, method = "GET", body, key = token.current) {
+  async function api(
+    path,
+    method = "GET",
+    body,
+    key = token.current,
+    restricted = false,
+  ) {
+    const upload = body instanceof File;
     const res = await fetch("/studio/admin/" + path, {
       method,
       cache: "no-store",
       redirect: "error",
       headers: {
         Authorization: "Bearer " + key,
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(upload
+          ? {
+              "Content-Type": "application/octet-stream",
+              "X-File-Name": encodeURIComponent(body.name),
+              ...(restricted ? { "X-Restricted": "true" } : {}),
+            }
+          : body
+            ? { "Content-Type": "application/json" }
+            : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: upload ? body : body ? JSON.stringify(body) : undefined,
     });
     if (res.status === 401) {
       clear(expired);
       throw Error(expired);
     }
+    if (
+      res.ok &&
+      res.headers.get("Content-Type") === "application/octet-stream"
+    )
+      return { data: await res.blob() };
     const data = await res.json();
     if (!res.ok) throw Error(data.error || res.status);
     return { data, ttl: Number(res.headers.get("X-Admin-TTL")) };
@@ -174,13 +201,21 @@ export default function Admin({
       if (generation.current === id) wait(false);
     }
   }
-  async function list(valid, query = "", offset = 0, key = token.current) {
+  async function list(
+    valid,
+    query = "",
+    offset = 0,
+    key = token.current,
+    bucket = manager?.bucket || "",
+  ) {
     const { data, ttl } = await api(
-      logs
-        ? "logs?after=" + (manager?.entries[0]?.id || 0)
-        : schema
-          ? "schema"
-          : "users?" + new URLSearchParams({ search: query, offset }),
+      storage
+        ? "storage?" + new URLSearchParams({ bucket, q: query, offset })
+        : logs
+          ? "logs?after=" + (manager?.entries[0]?.id || 0)
+          : schema
+            ? "schema"
+            : "users?" + new URLSearchParams({ search: query, offset }),
       "GET",
       null,
       key,
@@ -280,7 +315,7 @@ export default function Admin({
       </button>
     </>
   );
-  if (schema || logs)
+  if (schema || logs || storage)
     return (
       <div className="admin">
         {!manager ? (
@@ -289,10 +324,26 @@ export default function Admin({
             <Unlock
               schema={schema}
               logs={logs}
+              storage={storage}
               busy={busy}
               unlock={(key) => perform((valid) => list(valid, "", 0, key))}
             />
           </>
+        ) : storage ? (
+          <Storage
+            {...{
+              manager,
+              controls,
+              perform,
+              api,
+              list,
+              busy,
+              error,
+              report,
+              notice,
+              notify,
+            }}
+          />
         ) : logs ? (
           <Logs
             manager={manager}

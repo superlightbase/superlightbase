@@ -50,6 +50,7 @@ const pages = {
   sql: [t("Editor SQL", "SQL Editor"), Terminal],
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
+  storage: ["Storage", HardDrive],
   logs: ["Log Explorer", ScrollText],
   docs: [t("Dokumentasi API", "API docs"), BookOpen],
   settings: [t("Pengaturan", "Settings"), Settings],
@@ -452,11 +453,15 @@ function App() {
                   />
                 </>
               )}
-              {(page === "auth" || page === "schema" || page === "logs") && (
+              {(page === "auth" ||
+                page === "schema" ||
+                page === "logs" ||
+                page === "storage") && (
                 <Admin
                   key={page}
                   schema={page === "schema"}
                   logs={page === "logs"}
+                  storage={page === "storage"}
                   info={info}
                   refresh={refresh}
                   refreshRef={adminRefresh}

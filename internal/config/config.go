@@ -12,6 +12,7 @@ import (
 )
 
 type Config struct {
+	StorageDir     string `json:"storage_dir,omitempty"`
 	Port           int    `json:"port"`
 	MaxConnections int    `json:"max_connections"`
 	DatabaseURL    string `json:"database_url"`
@@ -75,6 +76,15 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.APIKey != "" && len(cfg.APIKey) < 24 {
 		return cfg, errors.New("api_key minimal 24 karakter")
+	}
+	if dir := os.Getenv("SLB_STORAGE_DIR"); dir != "" {
+		cfg.StorageDir = dir
+	}
+	if cfg.StorageDir == "" {
+		cfg.StorageDir = "data/core-storage"
+	}
+	if !filepath.IsAbs(cfg.StorageDir) {
+		cfg.StorageDir = filepath.Join(filepath.Dir(path), cfg.StorageDir)
 	}
 	return cfg, nil
 }

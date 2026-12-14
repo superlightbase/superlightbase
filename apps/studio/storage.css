@@ -1,0 +1,256 @@
+.storage {
+  min-width: 0;
+}
+.storage .card {
+  overflow: hidden;
+}
+.storage header,
+.storage .objects footer {
+  padding: 18px 20px;
+}
+.storage h2,
+.storage .find-file,
+.storage .object,
+.storage .private-file,
+.storage .file-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.storage h2 svg {
+  color: var(--blue);
+}
+.storage .card > p,
+.store-note {
+  margin: 12px 20px;
+  font-size: 13px;
+}
+.store-layout {
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: minmax(190px, 24%) minmax(0, 1fr);
+  min-height: 400px;
+}
+.buckets {
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  padding: 16px 12px;
+}
+.buckets h3,
+.buckets p {
+  font-size: 12px;
+  color: var(--dim);
+  padding: 6px 12px 14px;
+}
+.buckets p {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.buckets button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  background: transparent;
+  padding: 11px 12px;
+  font-size: 13px;
+  text-align: left;
+  min-height: 44px;
+}
+.buckets button b {
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.buckets button span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.buckets button:hover,
+.buckets button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.buckets select {
+  display: none;
+}
+.store-empty {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 48px 16px;
+  justify-items: center;
+}
+.store-empty svg {
+  width: 48px;
+  height: 48px;
+  color: var(--blue);
+  margin-bottom: 14px;
+  stroke-width: 1.3;
+}
+.store-empty h2 {
+  margin: auto;
+}
+.objects header > div {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.objects header p {
+  font-size: 12px;
+}
+.storage .find-file {
+  padding: 0 20px 18px;
+  max-width: none;
+}
+.storage .find-file input {
+  min-width: 0;
+  font-size: 14px;
+}
+.storage .find-file > * {
+  margin: 0;
+}
+.object {
+  border-top: 1px solid var(--border);
+  padding: 4px 15px;
+  gap: 3px;
+}
+.object-main {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  text-align: left;
+  padding: 11px 6px;
+  gap: 12px;
+}
+.object-main b {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.object-main small {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+}
+.object-main span:nth-child(3) {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.file-icon {
+  flex: none;
+  width: 35px;
+  height: 38px;
+  justify-content: center;
+  color: var(--blue);
+  background: var(--tint);
+  border-radius: 10px;
+}
+.storage .remove {
+  color: #b42338;
+}
+.dark .storage .remove {
+  color: #ff98a9;
+}
+.storage dialog label {
+  display: block;
+  margin-top: 14px;
+}
+.storage dialog select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.storage dialog p {
+  font-size: 13px;
+  font-weight: 430;
+}
+.storage dialog input[type="file"] {
+  padding: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.storage dialog .private-file {
+  display: flex;
+  cursor: pointer;
+  min-height: 38px;
+}
+.storage .private-file input {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.file-details {
+  overflow-wrap: anywhere;
+}
+.file-details code {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.file-details p {
+  margin-top: 10px;
+}
+@media (max-width: 850px) {
+  .store-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .buckets {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 12px;
+  }
+  .buckets button,
+  .buckets h3 {
+    display: none;
+  }
+  .buckets select {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+  }
+  .buckets p {
+    border: 0;
+    padding: 0;
+    margin-top: 6px;
+  }
+  .storage header,
+  .storage .find-file {
+    padding: 12px;
+    gap: 6px;
+  }
+  .storage header {
+    justify-content: flex-start;
+  }
+  .storage h2,
+  .objects header > div {
+    width: 100%;
+  }
+  .storage .find-file {
+    padding-top: 0;
+  }
+  .object {
+    padding: 5px 8px;
+    gap: 0;
+  }
+  .object-main {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .object-main span:nth-child(3) {
+    margin-left: 0;
+    font-size: 11px;
+  }
+  .object-main > svg,
+  .file-icon {
+    display: none;
+  }
+  .object-main span:nth-child(2) {
+    width: 100%;
+  }
+  .object > button:not(.object-main) {
+    min-width: 44px;
+  }
+}

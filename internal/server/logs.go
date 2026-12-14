@@ -80,7 +80,7 @@ func (l *requestLog) observe(next http.Handler) http.Handler {
 		switch {
 		case pattern == "/studio/admin/logs":
 			return
-		case strings.HasPrefix(r.URL.Path, "/rest/"), strings.HasPrefix(r.URL.Path, "/auth/"), strings.HasPrefix(r.URL.Path, "/studio/admin/"), pattern == "/studio/query":
+		case strings.HasPrefix(r.URL.Path, "/storage/"), strings.HasPrefix(r.URL.Path, "/rest/"), strings.HasPrefix(r.URL.Path, "/auth/"), strings.HasPrefix(r.URL.Path, "/studio/admin/"), pattern == "/studio/query":
 			if pattern == "" || strings.HasSuffix(pattern, "/*") {
 				pattern = "(unmatched)"
 			}

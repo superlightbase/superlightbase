@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.4.6
+## Core Go 0.5.0
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -24,6 +24,23 @@ Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigu
 - Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
 - Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
+
+### Storage
+
+Buka [Storage](http://127.0.0.1:8090/#storage) dengan token dari `./bin/slb admin-token`. Buat bucket, unggah file, lalu klik nama file untuk melihat ID, SHA-256 dan izin. Nama bucket diawali huruf kecil, maksimal 63 karakter, dengan huruf kecil, angka, garis bawah atau tanda hubung. Hanya bucket kosong yang dapat dihapus.
+
+Bucket baru bersifat privat. Izin `read` memberi pemegang kunci aplikasi akses daftar dan unduh. Izin `upload` juga mengizinkan unggahan. Tandai file sebagai **Hanya admin** untuk mengecualikannya dari kedua akses aplikasi. Hanya admin yang dapat menghapus dan mengubah izin. Batas tiap file 1 byte hingga 8 MiB. Nama harus unik dalam bucket, maksimal 255 byte UTF-8 tanpa pemisah direktori.
+
+API aplikasi menggunakan `Authorization: Bearer <api_key>`. JWT pengguna tidak berlaku di sini. Pada `/storage/v1/{bucket}/files`, gunakan GET dengan parameter opsional `q` dan `offset` untuk membaca hingga 20 file, GET dengan tambahan `/{id}` untuk mengunduh, atau POST dengan isi file mentah dan nama yang dikodekan sebagai komponen URL di header `X-File-Name`.
+
+```sh
+curl -f -H "Authorization: Bearer $SLB_API_KEY" -H 'X-File-Name: laporan%20harian.csv' \
+  --data-binary @laporan.csv http://127.0.0.1:8090/storage/v1/laporan/files
+```
+
+Metadata tersimpan di skema PostgreSQL `slb_storage`. Isi file berada di `data/core-storage` relatif terhadap direktori konfigurasi. Gunakan `storage_dir` atau variabel prioritas `SLB_STORAGE_DIR` untuk mengubah lokasi. Semua proses Core dengan database yang sama harus memakai direktori yang sama. Memindahkan lokasi memerlukan penyalinan file lama saat Core berhenti.
+
+Untuk mencadangkan, hentikan semua proses Core, simpan database dan direktori file sebagai satu set, lalu jalankan kembali Core. Gangguan saat penulisan atau penghapusan dapat menyisakan file tanpa metadata. Versi ini belum menyediakan pencadangan otomatis atau penyimpanan S3.
 
 ### Log Explorer
 

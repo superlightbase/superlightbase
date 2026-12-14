@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"superlightbase/internal/auth"
+	"superlightbase/internal/storage"
 )
 
 // dist.txt matches before Vite generates the dist directory.
@@ -55,7 +56,7 @@ func (m *monitor) run(ctx context.Context) {
 	}
 }
 
-func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Service, logs *requestLog) {
+func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Service, logs *requestLog, store *storage.Store) {
 	assets, _ := fs.Sub(studioFS, "dist")
 	files := http.FileServer(http.FS(assets))
 	router.Group(func(r chi.Router) {
@@ -75,7 +76,7 @@ func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Servi
 				next.ServeHTTP(w, r)
 			})
 		})
-		sessions.MountAdmin(r, logs.serve)
+		sessions.MountAdmin(r, logs.serve, store)
 		r.Get("/", files.ServeHTTP)
 		r.Get("/assets/*", files.ServeHTTP)
 		r.Get("/studio/live", func(w http.ResponseWriter, r *http.Request) {

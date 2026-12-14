@@ -19,10 +19,11 @@ import (
 	"superlightbase/internal/api"
 	"superlightbase/internal/auth"
 	"superlightbase/internal/config"
+	"superlightbase/internal/storage"
 	"superlightbase/migrations"
 )
 
-const Version = "0.4.6"
+const Version = "0.5.0"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -46,6 +47,11 @@ func Run(ctx context.Context, cfg config.Config) error {
 	if err = db.PingContext(startup); err != nil {
 		return errors.New("koneksi PostgreSQL gagal, periksa server, database dan kredensial")
 	}
+	store, err := storage.Open(db, cfg.StorageDir)
+	if err != nil {
+		return errors.New("direktori storage tidak tersedia")
+	}
+	defer store.Close()
 	applied, err := migrations.Apply(startup, db)
 	if err != nil {
 		return err
@@ -55,7 +61,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	cancel()
-	srv := &http.Server{Handler: routes(ctx, db, sessions), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: routes(ctx, db, sessions, store), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	slog.Info("Core siap", "version", Version, "address", listener.Addr().String(), "migrations_applied", applied)
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
@@ -77,14 +83,15 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 }
 
-func routes(ctx context.Context, db *sql.DB, sessions *auth.Service) http.Handler {
+func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *storage.Store) http.Handler {
 	router := chi.NewRouter()
 	logs := new(requestLog)
 	router.Use(logs.observe)
 	monitor := &monitor{start: time.Now()}
 	monitor.record()
 	go monitor.run(ctx)
-	mountStudio(router, db, monitor, sessions, logs)
+	mountStudio(router, db, monitor, sessions, logs, store)
+	store.MountApp(router, sessions.IsApp)
 	sessions.Mount(router)
 	api.Mount(router, db, sessions)
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
