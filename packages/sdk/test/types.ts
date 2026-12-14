@@ -21,3 +21,18 @@ const handle: Subscription = await client
   .subscribe();
 // @ts-expect-error JWT cannot use application storage
 client.asUser("jwt").storage;
+const managed = client.auth.restoreSession(sessionStorage);
+if (managed) {
+  const off = managed.auth.onAuthStateChange(
+    (event, session) => session?.user.email,
+  );
+  const sub = await managed
+    .realtime<Product>("products")
+    .on("SNAPSHOT", (event) => {
+      const items: Product[] = event.records;
+    })
+    .subscribe({ snapshot: true, reconnect: true });
+  off();
+  sub.unsubscribe();
+  managed.dispose();
+}

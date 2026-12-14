@@ -51,9 +51,10 @@ func (rt *Realtime) Stats() map[string]any {
 }
 
 type subscription struct {
-	Status bool   `json:"status"`
-	Table  string `json:"table"`
-	Token  string `json:"token"`
+	Status   bool   `json:"status"`
+	Snapshot bool   `json:"snapshot"`
+	Table    string `json:"table"`
+	Token    string `json:"token"`
 }
 type snapshot map[string][32]byte
 type change struct {
@@ -209,7 +210,13 @@ func (rt *Realtime) subscribe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rt.notify.snapshots.Add(1)
-		next, changes, enabled, err := visibleChanges(check, rt.db, user.ID, sub.Table, prev)
+		// An empty baseline includes every visible row from the same RLS
+		// transaction as READY. Keep only hashes after sending it.
+		baseline := prev
+		if prev == nil && sub.Snapshot {
+			baseline = snapshot{}
+		}
+		next, changes, enabled, err := visibleChanges(check, rt.db, user.ID, sub.Table, baseline)
 		stop()
 		if err != nil {
 			switch {
@@ -230,7 +237,15 @@ func (rt *Realtime) subscribe(w http.ResponseWriter, r *http.Request) {
 		}
 		write, finish := context.WithTimeout(live, 3*time.Second)
 		if prev == nil {
-			err = wsjson.Write(write, c, map[string]any{"type": "READY", "table": sub.Table, "visible": len(next), "mode": mode})
+			ready := map[string]any{"type": "READY", "table": sub.Table, "visible": len(next), "mode": mode}
+			if sub.Snapshot {
+				records := make([]json.RawMessage, len(changes))
+				for i, row := range changes {
+					records[i] = row.Record
+				}
+				ready["records"] = records
+			}
+			err = wsjson.Write(write, c, ready)
 			if err == nil {
 				rt.active.Add(1)
 				defer rt.active.Add(-1)

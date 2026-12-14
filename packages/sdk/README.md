@@ -1,10 +1,10 @@
-# Superlightbase SDK 0.7.0
+# Superlightbase SDK 0.7.2
 
-Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.6.1. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
+Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.7.2. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
 
 ## Instalasi lokal
 
-Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.7.0.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
+Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.7.2.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
 
 ## Database dan RPC
 
@@ -43,7 +43,60 @@ async function loadNotes(email, password) {
 }
 ```
 
-Klien pengguna menyediakan auth.me(), auth.sessions(), auth.revokeSession(id) dan auth.logout(). Kelola sesi di aplikasi. Panggil `client.auth.refresh(session.refresh_token)` sebelum kedaluwarsa, ganti kedua token dan buat klien pengguna baru. Dua refresh bersamaan dengan token sama pada satu klien berbagi satu permintaan. Jangan gunakan ulang token lama. SDK tidak menyimpan sesi ke disk atau mencoba ulang permintaan secara otomatis.
+Klien pengguna menyediakan auth.me(), auth.sessions(), auth.revokeSession(id) dan auth.logout(). Dengan asUser, kelola sesi di aplikasi. Panggil `client.auth.refresh(session.refresh_token)` sebelum kedaluwarsa, ganti kedua token dan buat klien pengguna baru. Dua refresh bersamaan dengan token sama pada satu klien berbagi satu permintaan. Jangan gunakan ulang token lama. Secara default SDK tidak menyimpan sesi ke disk atau mencoba ulang permintaan HTTP.
+
+## Sesi otomatis dan pemulihan Realtime
+
+Aktifkan pengelolaan sesi secara eksplisit. Contoh browser ini memakai tabel notes dari examples/notes.sql. Gunakan satu pengelola per sesi.
+
+```js
+import { createClient } from "@superlightbase/sdk"
+
+async function watchNotes(email, password, render, onSessionEnd) {
+  const client = createClient(location.origin)
+  const user = client.auth.restoreSession(sessionStorage) ??
+    client.auth.manageSession(await client.auth.login({email, password}), sessionStorage)
+
+  const off = user.auth.onAuthStateChange((event, session) => {
+    if (!session) {
+      render([])
+      onSessionEnd(event)
+    }
+  })
+
+  const rows = new Map()
+  function upsert({record}) {
+    rows.set(record.id, record)
+    render([...rows.values()])
+  }
+  const live = await user.realtime("notes")
+    .on("SNAPSHOT", ({records}) => {
+      rows.clear()
+      for (const row of records) rows.set(row.id, row)
+      render([...rows.values()])
+    })
+    .on("INSERT", upsert)
+    .on("UPDATE", upsert)
+    .on("DELETE", ({key}) => {
+      rows.delete(key.id)
+      render([...rows.values()])
+    })
+    .subscribe({reconnect:true, snapshot:true})
+
+  return {
+    closed: live.closed,
+    logout: () => user.auth.logout(),
+    dispose() { off(); live.unsubscribe(); user.dispose() }
+  }
+}
+```
+
+- Tanpa argumen penyimpanan, manageSession memakai memori. sessionStorage menyimpan token yang dapat dibaca JavaScript di origin tersebut. Gunakan hanya pada aplikasi tepercaya. Hindari berbagi atau menyalin sesi lintas tab dan proses. Pemeriksaan pengelola ganda berlaku dalam satu konteks JavaScript dan objek penyimpanan yang sama.
+- restoreSession mengembalikan null jika tidak ada sesi. getSession() memberi salinan lokal. Gunakan auth.me() untuk memeriksa identitas ke Core. SDK memakai waktu exp dari JWT untuk menjadwalkan pembaruan, sementara Core memverifikasi token. Pastikan jam perangkat benar.
+- Listener menerima INITIAL_SESSION, TOKEN_REFRESHED, SIGNED_OUT atau REFRESH_FAILED. Gunakan user.auth.refresh() untuk rotasi manual pada pengelola yang sama. Jangan memutar token yang sama lewat klien lain. SDK menghapus token tersimpan sebelum rotasi. Jika respons hilang atau rotasi gagal, masuk kembali untuk menghindari penggunaan ulang token.
+- logout() meminta pencabutan ke Core dan membersihkan sesi lokal meski permintaan gagal. dispose() menghentikan timer dan koneksi tanpa mencabut sesi di server. Sesi tersimpan tetap tersedia jika tidak sedang dirotasi.
+- Rotasi membuka ulang koneksi dengan JWT baru. reconnect mencoba ulang hingga lima kali berturut-turut pada gangguan sementara dengan jeda eksponensial. Penolakan kredensial, kuota dan izin menghentikan langganan. Tangani kegagalan subscribe() dan periksa live.closed untuk penutupan akhir.
+- snapshot memerlukan Core 0.7.2 dan memicu SNAPSHOT pada setiap READY, termasuk koneksi pertama. Ganti data lokal dengan records, termasuk bila kosong. Batas 500 baris, 128 KiB per baris dan 2 MiB total. Perubahan di sela koneksi tidak diputar ulang.
 
 ## Storage
 
@@ -73,6 +126,6 @@ subscription.unsubscribe()
 await subscription.closed
 ```
 
-subscribe() menunggu READY dan mengembalikan mode awal serta jumlah baris terlihat (visible). Perubahan cepat dapat digabung Core. Jika koneksi putus, cek code pada hasil closed, berlangganan lagi dan baca ulang data. Tidak ada replay. Gunakan klien pengguna untuk tabel pribadi.
+subscribe() menunggu READY dan mengembalikan mode awal serta jumlah baris terlihat (visible). Perubahan cepat dapat digabung Core. Tanpa opsi reconnect, jika koneksi putus, cek code pada hasil closed, berlangganan lagi dan baca ulang data. Tidak ada replay. Gunakan klien pengguna untuk tabel pribadi.
 
 Respons HTTP gagal menghasilkan SuperlightbaseError dengan status dan retryAfter bila tersedia. Tangani kesalahan jaringan dan validasi masukan secara terpisah.

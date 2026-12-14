@@ -1,8 +1,10 @@
 # Superlightbase
 
-## SDK JavaScript dan TypeScript 0.7.0
+## SDK JavaScript dan TypeScript 0.7.2
 
 [Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
+
+Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.7.2 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.
 
 Untuk membangun paket dan menguji SDK dengan dua proses Core, siapkan binary Core sesuai langkah di bawah lalu jalankan dari root proyek.
 
@@ -13,7 +15,7 @@ SLB_TEST_SDK=1 sh scripts/test-core.sh
 
 Untuk pengujian S3 dengan emulator Raspberry Pi, gunakan `SLB_TEST_SDK=1 python3 scripts/studio-emulator.py --test`.
 
-## Developer Center 0.7.1
+## Developer Center 0.7.2
 
 Buka [Developer Center](http://127.0.0.1:8090/#developer) di Studio. Pilih tabel, kolom pengurutan dan jumlah baris. Salin contoh JavaScript atau TypeScript ke aplikasi Node.js dengan SDK lokal. Siapkan SLB_API_KEY di server atau SLB_ACCESS_TOKEN untuk tabel khusus pengguna. Contoh TypeScript memerlukan deklarasi Node.js untuk process.env.
 
@@ -21,7 +23,7 @@ Tab **Tipe skema** menghasilkan tipe baris untuk semua tabel API yang terlihat d
 
 API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kali menjalankan kueri. Hasil dapat memuat data pribadi. Klik **Bersihkan** untuk menghapusnya dari layar. Kuota API dan aturan RLS tetap berlaku.
 
-## Core Go 0.7.1
+## Core Go 0.7.2
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 

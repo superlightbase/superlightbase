@@ -74,6 +74,29 @@ try {
   sub.unsubscribe();
   await sub.closed;
 }
+const managed = other.auth.manageSession(b);
+const states = [];
+managed.auth.onAuthStateChange((event) => states.push(event));
+const own = await managed.from("notes").insert({ body: "private" });
+const foreign = await notes.insert({ body: "other user" });
+const snapshots = [];
+const live = await managed
+  .realtime("notes")
+  .on("SNAPSHOT", (e) => snapshots.push(e.records))
+  .subscribe({ snapshot: true, reconnect: true });
+assert.deepEqual(snapshots, [[own]]);
+const rotation = managed.auth.refresh();
+assert(rotation === managed.auth.refresh());
+await rotation;
+for (let i = 0; i < 100 && snapshots.length < 2; i++)
+  await new Promise((r) => setTimeout(r, 50));
+assert.deepEqual(snapshots, [[own], [own]]);
+assert.equal((await managed.auth.me()).id, b.user.id);
+await managed.auth.logout();
+assert.equal((await live.closed).code, 4401);
+assert.deepEqual(states, ["INITIAL_SESSION", "TOKEN_REFRESHED", "SIGNED_OUT"]);
+await assert.rejects(managed.auth.me(), /Session ended/);
+await notes.delete().eq("id", foreign.id);
 await user.auth.logout();
 await assert.rejects(user.auth.me(), { status: 401 });
 const admin = execFileSync(binary, ["admin-token"], {

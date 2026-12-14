@@ -1,3 +1,5 @@
+import { manage, type TokenSource, type SessionStore } from "./session.js";
+export type { AuthEvent, SessionStore } from "./session.js";
 import { identifier, table, type JsonRequest } from "./query.js";
 import { channel } from "./realtime.js";
 export type { Subscription } from "./realtime.js";
@@ -79,20 +81,31 @@ function transport(origin: string, token?: string) {
   };
   return { send, json };
 }
-function dataClient(origin: string, token?: string) {
-  const request: JsonRequest = (...args) =>
-    transport(origin, checked(token)).json(...args);
+function dataClient(origin: string, token?: string | TokenSource) {
+  const request: JsonRequest = async (...args) =>
+    transport(
+      origin,
+      typeof token === "object" ? await token.read() : checked(token),
+    ).json(...args);
   return {
     from: <T extends object = Record<string, unknown>>(name: string) =>
       table<T>(request, name),
     rpc: <T = unknown>(name: string, args: object = {}) =>
       request<T>("/rest/v1/rpc/" + identifier(name), "POST", args),
     realtime: <T extends object = Record<string, unknown>>(name: string) =>
-      channel<T>(origin, identifier(name), checked(token)),
+      channel<T>(
+        origin,
+        identifier(name),
+        typeof token === "object" ? token : checked(token),
+      ),
   };
 }
-function userClient(origin: string, jwt: string) {
-  const { json } = transport(origin, checked(jwt));
+function userClient(origin: string, jwt: string | TokenSource) {
+  if (typeof jwt === "string") checked(jwt);
+  const json: JsonRequest = async (...args) =>
+    transport(origin, typeof jwt === "string" ? jwt : await jwt.read()).json(
+      ...args,
+    );
   return {
     ...dataClient(origin, jwt),
     auth: {
@@ -163,9 +176,46 @@ export function createClient(url: string, apiKey?: string) {
   const { origin } = base;
   const { json } = transport(origin);
   const pending = new Map<string, Promise<Session>>();
+  function refresh(refreshToken: string) {
+    checked(refreshToken);
+    const active = pending.get(refreshToken);
+    if (active) return active;
+    const result = json<Session>("/auth/v1/refresh", "POST", {
+      refresh_token: refreshToken,
+    }).finally(() => pending.delete(refreshToken));
+    pending.set(refreshToken, result);
+    return result;
+  }
+  const key = "superlightbase:" + origin + ":session";
+  function manageSession(session: Session, store?: SessionStore) {
+    const state = manage(session, refresh, key, store);
+    const user = userClient(origin, state.source);
+    return {
+      ...user,
+      dispose: state.dispose,
+      auth: {
+        ...user.auth,
+        refresh: state.refresh,
+        getSession: state.getSession,
+        onAuthStateChange: state.onAuthStateChange,
+        async logout() {
+          try {
+            return await user.auth.logout();
+          } finally {
+            state.signOut();
+          }
+        },
+        async revokeSession(id: string) {
+          const result = await user.auth.revokeSession(id);
+          if (id === state.getSession()?.user.session_id) state.signOut();
+          return result;
+        },
+      },
+    };
+  }
   return {
     ...dataClient(origin, apiKey),
-    asUser: (jwt: string) => userClient(origin, jwt),
+    asUser: (jwt: string) => userClient(origin, checked(jwt)),
     auth: {
       signUp: (input: Credentials) =>
         transport(origin, checked(apiKey)).json<Session>(
@@ -175,15 +225,12 @@ export function createClient(url: string, apiKey?: string) {
         ),
       login: (input: Credentials) =>
         json<Session>("/auth/v1/login", "POST", input),
-      refresh(refreshToken: string) {
-        checked(refreshToken);
-        const active = pending.get(refreshToken);
-        if (active) return active;
-        const result = json<Session>("/auth/v1/refresh", "POST", {
-          refresh_token: refreshToken,
-        }).finally(() => pending.delete(refreshToken));
-        pending.set(refreshToken, result);
-        return result;
+      refresh,
+      manageSession,
+      restoreSession(store: SessionStore) {
+        const raw = store.getItem(key);
+        if (!raw) return null;
+        return manageSession(JSON.parse(raw), store);
       },
     },
     storage: { from: (name: string) => bucket(origin, checked(apiKey), name) },

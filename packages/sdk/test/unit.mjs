@@ -81,3 +81,168 @@ test("failed refresh clears pending state and uses no bearer header", async (t) 
     false,
   );
 });
+
+function session(label, seconds = 600) {
+  const exp = Math.floor(Date.now() / 1000) + seconds;
+  return {
+    access_token:
+      "test." +
+      Buffer.from(JSON.stringify({ exp, label })).toString("base64url") +
+      ".test",
+    refresh_token: label,
+    expires_in: seconds,
+    user: { session_id: "abc", id: "user", email: "a@example.test" },
+  };
+}
+function memory() {
+  const data = new Map();
+  return {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k),
+    data,
+  };
+}
+test("managed timer rotates once, restores and uses updated JWT", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000000 });
+  const store = memory();
+  const old = session("one", 120);
+  const managed = client.auth.manageSession(old, store);
+  managed.dispose();
+  const restored = client.auth.restoreSession(store);
+  const events = [];
+  const off = restored.auth.onAuthStateChange((e) => events.push(e));
+  const next = session("two");
+  const fetch = t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (url.endsWith("/refresh")) {
+      assert.equal(store.data.size, 0);
+      assert.equal(JSON.parse(init.body).refresh_token, "one");
+      return Response.json(next);
+    }
+    assert.equal(
+      init.headers.get("Authorization"),
+      "Bearer " + next.access_token,
+    );
+    return Response.json({ ok: true });
+  });
+  t.mock.timers.tick(60000);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(events, ["INITIAL_SESSION", "TOKEN_REFRESHED"]);
+  assert.equal(restored.auth.getSession().refresh_token, "two");
+  off();
+  await restored.auth.logout();
+  t.mock.timers.tick(1000000);
+  assert.equal(events.length, 2);
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(client.auth.restoreSession(store), null);
+});
+test("ambiguous rotation fails closed without reusing a token", async (t) => {
+  const store = memory();
+  const managed = client.auth.manageSession(session("old"), store);
+  const events = [];
+  managed.auth.onAuthStateChange((e) => events.push(e));
+  const fetch = t.mock.method(globalThis, "fetch", async () => {
+    throw Error("offline");
+  });
+  await assert.rejects(managed.auth.refresh(), /offline/);
+  await assert.rejects(managed.auth.refresh(), /Session ended/);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(store.data.size, 0);
+  assert.deepEqual(events, ["INITIAL_SESSION", "REFRESH_FAILED"]);
+});
+test("disposal during rotation cannot resurrect a session", async (t) => {
+  const store = memory();
+  const managed = client.auth.manageSession(session("old"), store);
+  let complete;
+  t.mock.method(globalThis, "fetch", () => new Promise((r) => (complete = r)));
+  const pending = managed.auth.refresh();
+  await new Promise((r) => setImmediate(r));
+  managed.dispose();
+  complete(Response.json(session("new")));
+  await assert.rejects(pending);
+  assert.equal(store.data.size, 0);
+  assert.equal(managed.auth.getSession(), null);
+});
+function fakeSockets(t) {
+  const sockets = [];
+  const original = globalThis.WebSocket;
+  t.after(() => {
+    globalThis.WebSocket = original;
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.WebSocket = class {
+    constructor() {
+      sockets.push(this);
+    }
+    send(payload) {
+      assert(JSON.parse(payload).snapshot);
+    }
+    ready(records) {
+      this.onopen();
+      this.onmessage({
+        data: JSON.stringify({
+          type: "READY",
+          visible: records.length,
+          mode: "notify",
+          records,
+        }),
+      });
+    }
+    drop(code) {
+      this.onclose({ code, reason: "test" });
+    }
+    close() {}
+  };
+  return sockets;
+}
+test("a reconnect replaces the snapshot, ignores stale events and stops on auth denial", async (t) => {
+  const sockets = fakeSockets(t);
+  const snapshots = [];
+  const pending = client
+    .realtime("products")
+    .on("SNAPSHOT", (e) => snapshots.push(e.records))
+    .subscribe({ snapshot: true, reconnect: true });
+  sockets[0].ready([{ id: 1 }]);
+  const live = await pending;
+  sockets[0].drop(1006);
+  t.mock.timers.tick(800);
+  sockets[0].ready([{ id: 3 }]);
+  sockets[1].ready([]);
+  assert.deepEqual(snapshots, [[{ id: 1 }], []]);
+  sockets[1].drop(4401);
+  t.mock.timers.tick(20000);
+  assert.equal((await live.closed).code, 4401);
+  assert.equal(sockets.length, 2);
+});
+test("unsubscribe during backoff cancels retries", async (t) => {
+  const sockets = fakeSockets(t);
+  const pending = client
+    .realtime("products")
+    .subscribe({ snapshot: true, reconnect: true });
+  sockets[0].ready([]);
+  const live = await pending;
+  sockets[0].drop(1011);
+  live.unsubscribe();
+  t.mock.timers.tick(20000);
+  assert.equal(sockets.length, 1);
+  assert.equal((await live.closed).code, 1000);
+});
+test("one storage owner per origin and no rotation of displaced tokens", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({}),
+  );
+  const store = memory();
+  const managed = client.auth.manageSession(session("old"), store);
+  assert.throws(
+    () => createClient(origin).auth.restoreSession(store),
+    /already in use/,
+  );
+  const key = [...store.data.keys()][0];
+  const replacement = JSON.stringify(session("other"));
+  store.setItem(key, replacement);
+  await assert.rejects(managed.auth.refresh(), /Stored session changed/);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(store.getItem(key), replacement);
+  client.auth.restoreSession(store).dispose();
+});
