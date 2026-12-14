@@ -23,6 +23,7 @@ import (
 const notes = "/rest/v1/notes"
 const host = "127.0.0.1:18443"
 
+var rounds = 5
 var client *http.Client
 var tokens []string
 
@@ -94,7 +95,7 @@ func parallel(n int, work func(int, func(string, time.Time))) {
 }
 
 func crud(i int, record func(string, time.Time)) {
-	for round := range 5 {
+	for round := range rounds {
 		name := fmt.Sprintf("note-%d-%d", i, round)
 		var user, row object
 		t := time.Now()
@@ -179,6 +180,12 @@ func main() {
 	roots := x509.NewCertPool()
 	check(roots.AppendCertsFromPEM(pem))
 	client = &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}, MaxIdleConnsPerHost: 100, MaxIdleConns: 100}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if len(os.Args) == 2 && os.Args[1] == "--sustained" {
+		rounds = 20
+		parallel(100, crud)
+		return
+	}
+	check(len(os.Args) == 1)
 	for _, n := range []int{10, 50, 100} {
 		parallel(n, crud)
 	}

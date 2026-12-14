@@ -3,10 +3,13 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
 
+if sys.argv[1:] not in ([], ["--sustained"]):
+    raise SystemExit("Usage: measure.py [--sustained]")
 root = Path.cwd()
 if root.parent != Path("/tmp") or not root.name.startswith("slb-load."):
     raise SystemExit("Requires an isolated test stack")
@@ -39,7 +42,7 @@ initial = {name: sample(folder) for name, folder in services.items()}
 peak = {name: initial[name][1] for name in services}
 start = time.monotonic()
 with tempfile.TemporaryFile(mode="w+") as output:
-    with subprocess.Popen(["./load"], stdout=output) as p:
+    with subprocess.Popen(["./load", *sys.argv[1:]], stdout=output) as p:
         while p.poll() is None:
             for name, folder in services.items():
                 peak[name] = max(peak[name], sample(folder)[1])
@@ -49,7 +52,7 @@ with tempfile.TemporaryFile(mode="w+") as output:
             raise SystemExit(p.returncode)
     output.seek(0)
     stages = [json.loads(line) for line in output]
-    if len(stages) != 5:
+    if len(stages) != (1 if sys.argv[1:] else 5):
         raise SystemExit("Incomplete benchmark")
 result = {"seconds": elapsed, "stages": stages, "containers": {}}
 for name, folder in services.items():
@@ -63,4 +66,7 @@ result["db_max"] = after["db_max"]
 for key in ("db_wait_count", "db_wait_ms"):
     if key in after:
         result[key] = after[key] - before[key]
+if "transaction_queue" in after:
+    for key in ("wait_count", "wait_ms"):
+        result["queue_" + key] = after["transaction_queue"][key] - before["transaction_queue"][key]
 print(json.dumps(result, indent=2))

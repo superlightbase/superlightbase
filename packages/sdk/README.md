@@ -1,10 +1,10 @@
-# Superlightbase SDK 0.8.2
+# Superlightbase SDK 0.8.3
 
 Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.8.2. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
 
 ## Instalasi lokal
 
-Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.8.2.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
+Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.8.3.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
 
 ## Database dan RPC
 
@@ -25,6 +25,18 @@ Gunakan `slb.from<Product>("products")` untuk tipe baris TypeScript. Tipe tidak 
 - Gabungkan eq, neq, gt, gte, lt, lte, like, ilike, isNull dan notNull. Masukkan wildcard persen langsung. Setiap filter menghasilkan kueri baru.
 - `await productsTable.insert({name:"Teh", stock:5})` mengembalikan satu baris. Buat productsTable dengan `slb.from("products")`.
 - Gunakan `await productsTable.update({stock:4}).eq("id", id)` atau `await productsTable.delete().eq("id", id)`. Core memeriksa seluruh komponen primary key. Menunggu objek kueri yang sama dua kali hanya menjalankannya sekali. Buat kueri baru untuk membaca ulang.
+
+### Pagination dengan cursor
+
+Gunakan Core 0.9.7 atau lebih baru untuk `.after()`. Mulai dengan filter yang diinginkan dan urutan primary key bawaan.
+
+```js
+const query = slb.from("products").select().gte("stock", 1).limit(20)
+const first = await query
+const next = first.length === 20 ? await query.after({ id: first.at(-1).id }) : []
+```
+
+Untuk kunci gabungan, masukkan semua komponen seperti `.after({store: 1, product: 75})`. Gunakan string untuk desimal atau bilangan di luar rentang aman JavaScript. Jangan menggabungkan cursor dengan order atau offset. Setiap halaman menerapkan filter dan RLS kembali. Perubahan data antarpermintaan dapat memengaruhi halaman berikutnya.
 
 ## Auth dan RLS
 

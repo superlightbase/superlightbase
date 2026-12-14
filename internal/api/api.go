@@ -25,7 +25,8 @@ var (
 	identifier = regexp.MustCompile("^[a-z_][a-z0-9_]{0,62}$")
 )
 
-func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
+func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) *Queue {
+	queue := newQueue(db.Stats().MaxOpenConnections)
 	serve := func(w http.ResponseWriter, r *http.Request, editor bool) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -74,28 +75,39 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 			}
 		}
 
-		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: editor || r.Method == "GET"})
-		if err != nil {
-			fail(w, 503, "Database tidak tersedia")
-			return
-		}
-		defer tx.Rollback()
-		if err = applyIdentity(ctx, tx, userID); err != nil {
+		if err := queue.acquire(ctx); err != nil {
 			report(w, err)
 			return
 		}
 		var result []byte
 		var status int
-		if editor {
-			result, status, err = runSelect(ctx, tx, body)
-		} else {
-			result, status, err = execute(ctx, tx, r.Method, chi.URLParam(r, "table"), chi.URLParam(r, "function"), query, body)
-		}
-		if err == nil {
-			err = tx.Commit()
-		}
+		func() {
+			defer queue.release()
+			tx, beginErr := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: editor || r.Method == "GET"})
+			if beginErr != nil {
+				err = beginErr
+				status = 503
+				return
+			}
+			defer tx.Rollback()
+			if err = applyIdentity(ctx, tx, userID); err != nil {
+				return
+			}
+			if editor {
+				result, status, err = runSelect(ctx, tx, body)
+			} else {
+				result, status, err = execute(ctx, tx, r.Method, chi.URLParam(r, "table"), chi.URLParam(r, "function"), query, body)
+			}
+			if err == nil {
+				err = tx.Commit()
+			}
+		}()
 		if err != nil {
-			report(w, err)
+			if status == 503 {
+				fail(w, 503, "Database tidak tersedia")
+			} else {
+				report(w, err)
+			}
 			return
 		}
 		w.WriteHeader(status)
@@ -109,6 +121,7 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 	router.Patch("/rest/v1/{table}", handler)
 	router.Delete("/rest/v1/{table}", handler)
 	router.Post("/rest/v1/rpc/{function}", handler)
+	return queue
 }
 
 func fail(w http.ResponseWriter, status int, message string) {

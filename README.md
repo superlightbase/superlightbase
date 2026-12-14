@@ -29,7 +29,7 @@ Verifikasi X-SLB-Signature dengan [helper Python](skills/superlightbase/scripts/
 - Studio menampilkan 50 hasil pengiriman terbaru. Payload dibuang setelah status final. Pembersihan berkala menghapus riwayat final setelah tujuh hari dan antrean terlantar setelah 30 hari. Backup bawaan mengecualikan konfigurasi dan antrean webhook. Daftarkan ulang setelah restore.
 - Setelah build, jalankan `python3 scripts/test-webhooks.py` dengan PostgreSQL di PATH. Tes memakai dua proses Core, penerima loopback dan klaster sementara.
 
-## SDK JavaScript dan TypeScript 0.8.2
+## SDK JavaScript dan TypeScript 0.8.3
 
 [Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
 
@@ -98,15 +98,15 @@ Contoh argumen `query_records` adalah `{"table":"products","equal":{"stock":"1"}
 Audit panggilan alat tersimpan di `~/.local/state/superlightbase/mcp.jsonl` (0600), dapat diubah dengan `--audit-file`. Setiap entri berisi waktu UTC, nama alat dan hasil. Jika penulisan audit gagal, hasil alat ditahan. Jalankan `sh scripts/test-core.sh` setelah build untuk menguji protokol, izin, RLS dan audit pada klaster sementara.
 
 
-## Performa 0.9.6
+## Performa 0.9.7
 
 Studio → Metrik menampilkan permintaan per detik, latensi P95, CPU, heap Go, antrean PostgreSQL dan Realtime. Lihat [pengujian Raspberry Pi 4](benchmarks/load/README.md) untuk hasil, batas pengukuran dan cara mengulang uji. Atur SLB_MAX_CONNECTIONS (1–100) untuk mengganti batas pool bawaan 6 pada Docker atau 10 pada Core lokal.
 
-## Deployment Docker 0.9.6
+## Deployment Docker 0.9.7
 
 Ikuti [panduan deployment](deploy/README.md) untuk Linux ARM64 dan AMD64. Jalankan `sh scripts/build-core.sh` lalu `sh scripts/package-deploy.sh`. Ekstrak `bin/superlightbase-deploy.tar.gz` pada server dan jalankan `sh deploy/up.sh` dari direktori hasil ekstraksi. Paket memuat biner, Dockerfile, Compose, konfigurasi Caddy serta pemeriksaan kesehatan dan benchmark. Ia tidak menyertakan database atau rahasia. Secara bawaan HTTPS menggunakan CA internal dan bind loopback. Gunakan `slb healthcheck --port 8090` untuk menguji kesiapan Core lokal.
 
-## Core Go 0.9.6
+## Core Go 0.9.7
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -350,6 +350,7 @@ Ganti 1 dengan ID hasil POST. RPC sell mengembalikan sold, replay jika struk yan
 
 - Tabel ditemukan saat permintaan masuk dalam skema slb_api. Gunakan nama tabel dan fungsi berhuruf kecil, angka dan garis bawah, diawali huruf atau garis bawah. Tabel memerlukan primary key dan GRANT SELECT langsung ke slb_api_user. Berikan hak INSERT, UPDATE atau DELETE sesuai kebutuhan. Untuk kolom serial, berikan USAGE pada sequence terkait. Kolom identity dan generated ditentukan database. PATCH dan DELETE memerlukan filter eq pada seluruh komponen primary key.
 - Filter digabung dengan AND. Operator tersedia meliputi eq, neq, gt, gte, lt, lte, like, ilike, is.null dan not.is.null. Gunakan %25 untuk wildcard persen. GET mencadangkan nama parameter limit (default 50, maksimum 100), offset, order (misalnya stock.desc,name.asc) dan include. Primary key menjadi pengurutan akhir. Include menerima satu nama tabel induk dengan satu relasi foreign key yang jelas dan izin SELECT langsung.
+- Untuk halaman berikutnya dalam urutan primary key menaik, kirim parameter `page.after` berupa objek JSON yang di-URL-encode. Contoh `products?limit=20&page.after=%7B%22id%22%3A%2290000%22%7D` melanjutkan sesudah ID 90000. Sertakan seluruh kolom primary key sebagai string dari baris terakhir. Pertahankan filter dan hindari penggabungan dengan order atau offset. Setiap halaman membaca keadaan database saat itu dan tetap mengikuti RLS.
 - RPC menerima satu argumen jsonb dan mengembalikan jsonb. Gunakan nama unik tanpa overload, cabut EXECUTE dari PUBLIC dan berikan EXECUTE langsung ke slb_api_user. Seluruh operasi per permintaan memakai transaksi dengan SET LOCAL ROLE. Lihat [contoh SQL](examples/pos.sql). Tes integrasi juga mencakup RLS dengan kebijakan contoh, izin role, kunci gabungan dan transaksi bersamaan.
 
 ### MFA dengan aplikasi autentikator

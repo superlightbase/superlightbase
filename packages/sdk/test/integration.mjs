@@ -65,6 +65,13 @@ try {
   const row = await notes.insert({ body: "Kopi + teh & es" });
   assert.equal((await next("INSERT", row.id)).record.body, row.body);
   assert.deepEqual(await app.asUser(b.access_token).from("notes").select(), []);
+  assert.deepEqual(await notes.select().after({ id: row.id }), []);
+  const firstKey = { id: "00000000-0000-0000-0000-000000000000" };
+  assert.deepEqual(await notes.select().after(firstKey).limit(1), [row]);
+  assert.deepEqual(
+    await app.asUser(b.access_token).from("notes").select().after(firstKey),
+    [],
+  );
   assert.deepEqual(await user.rpc("note_count"), { count: 1 });
   await notes.update({ body: "baru" }).eq("id", row.id);
   assert.equal((await next("UPDATE", row.id)).record.body, "baru");

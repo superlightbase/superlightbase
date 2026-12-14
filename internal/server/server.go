@@ -22,7 +22,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.9.6"
+const Version = "0.9.7"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -95,7 +95,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 	mountStudio(router, db, monitor, sessions, logs, store)
 	store.MountApp(router, sessions.AppAccess)
 	sessions.Mount(router)
-	api.Mount(router, db, sessions)
+	queue := api.Mount(router, db, sessions)
 	realtime := api.MountRealtime(ctx, router, db, sessions, pg)
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -115,6 +115,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 		metrics["db_idle"] = pool.Idle
 		metrics["db_wait_count"] = pool.WaitCount
 		metrics["db_wait_ms"] = pool.WaitDuration.Milliseconds()
+		metrics["transaction_queue"] = queue.Stats()
 		metrics["api"] = logs.api.snapshot()
 		respond(w, 200, metrics)
 	})

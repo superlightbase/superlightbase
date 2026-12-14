@@ -28,8 +28,9 @@ func describe(ctx context.Context, tx *sql.Tx, name string) (tableInfo, error) {
 		return t, missing
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT a.attname, a.attgenerated='' AND a.attidentity='',
- EXISTS(SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='p' AND a.attnum=ANY(k.conkey))
+ a.attnum=ANY(k.conkey)
  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+ JOIN pg_constraint k ON k.conrelid=c.oid AND k.contype='p'
  JOIN pg_attribute a ON a.attrelid=c.oid
  WHERE n.nspname='slb_api' AND c.relname=$1 AND c.relkind IN ('r','p')
  AND EXISTS (SELECT FROM aclexplode(c.relacl) acl WHERE acl.grantee=current_user::regrole AND acl.privilege_type='SELECT')
@@ -115,8 +116,15 @@ func (t tableInfo) filters(q url.Values, write bool) (string, []any, error) {
 			}
 		}
 	}
-	for col, values := range q {
-		if !write && (col == "limit" || col == "offset" || col == "order" || col == "include") {
+	// Stable predicate order allows pgx to reuse prepared statements.
+	cols := make([]string, 0, len(q))
+	for col := range q {
+		cols = append(cols, col)
+	}
+	sort.Strings(cols)
+	for _, col := range cols {
+		values := q[col]
+		if !write && (col == "limit" || col == "offset" || col == "order" || col == "include" || col == "page.after") {
 			continue
 		}
 		if _, ok := t.writable[col]; !ok {
@@ -158,7 +166,7 @@ func number(q url.Values, key string, fallback int) (int, error) {
 }
 
 func (t tableInfo) list(ctx context.Context, tx *sql.Tx, q url.Values) ([]byte, int, error) {
-	for _, key := range []string{"limit", "offset", "order", "include"} {
+	for _, key := range []string{"limit", "offset", "order", "include", "page.after"} {
 		if len(q[key]) > 1 {
 			return nil, 0, invalid
 		}
@@ -191,6 +199,15 @@ func (t tableInfo) list(ctx context.Context, tx *sql.Tx, q url.Values) ([]byte, 
 	if err != nil {
 		return nil, 0, err
 	}
+	if q.Has("page.after") {
+		if q.Has("order") || q.Has("offset") {
+			return nil, 0, invalid
+		}
+		where, args, err = t.after(q.Get("page.after"), where, args)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
 	return t.readRows(ctx, tx, q, where, args, order, limit, offset, "to_jsonb(item.*)")
 }
 
@@ -207,7 +224,8 @@ func (t tableInfo) readRows(ctx context.Context, tx *sql.Tx, q url.Values, where
 		projection += fmt.Sprintf(" || jsonb_build_object($%d::text,to_jsonb(parent.*))", len(args))
 	}
 	query := "SELECT " + projection + " FROM slb_api." + quote(t.name) + " AS item" + join + where +
-		" ORDER BY " + strings.Join(order, ",") + fmt.Sprintf(" LIMIT %d OFFSET %d", limit, offset)
+		" ORDER BY " + strings.Join(order, ",") + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	args = append(args, limit, offset)
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
@@ -268,4 +286,29 @@ func (t tableInfo) write(ctx context.Context, tx *sql.Tx, method string, q url.V
 	var result []byte
 	err = tx.QueryRowContext(ctx, statement+" RETURNING to_jsonb(item.*)", args...).Scan(&result)
 	return result, status, err
+}
+
+// after seeks in the same primary-key column order used for the default sort.
+// Values travel as strings so bigint and decimal keys retain their precision.
+func (t tableInfo) after(raw, where string, args []any) (string, []any, error) {
+	var cursor map[string]*string
+	if len(raw) > 8192 || json.Unmarshal([]byte(raw), &cursor) != nil || len(cursor) != len(t.keys) {
+		return "", nil, invalid
+	}
+	var columns, params []string
+	for _, key := range t.keys {
+		v := cursor[key]
+		if v == nil {
+			return "", nil, invalid
+		}
+		args = append(args, *v)
+		columns = append(columns, "item."+quote(key))
+		params = append(params, fmt.Sprintf("$%d", len(args)))
+	}
+	if where == "" {
+		where = " WHERE "
+	} else {
+		where += " AND "
+	}
+	return where + "(" + strings.Join(columns, ",") + ") > (" + strings.Join(params, ",") + ")", args, nil
 }

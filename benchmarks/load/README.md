@@ -1,3 +1,34 @@
+# Superlightbase 0.9.7 · Kinerja API dan pagination
+
+Pengukuran 15 Desember 2026 pada Raspberry Pi 4 ARM64 memakai PostgreSQL 17, Caddy HTTPS, pool 6 koneksi, 100 akun sintetis dan RLS. Klien Go berjalan di Pi yang sama dalam pengujian ini. Perbandingan menggunakan proyek Docker sementara dan versi Core bergantian. Data mentah berada di [results/0.9.7](results/0.9.7/).
+
+## Latensi per permintaan
+
+Dua putaran pendek per versi. Setiap pengguna memeriksa JWT lalu menjalankan CRUD, diulang lima kali. Setiap sel berisi P95 dalam ms dan laju permintaan per detik. Tahap WebSocket terpisah memeriksa 10 dan 32 klien serta penolakan klien ke-33.
+
+| Putaran | 10 pengguna | 50 pengguna | 100 pengguna |
+|---|---:|---:|---:|
+| 0.9.6 base1 | 134 / 137,1 | 742 / 146,6 | 1532 / 145,7 |
+| 0.9.6 base2 | 120 / 143,5 | 753 / 145,5 | 1607 / 146,5 |
+| 0.9.7 new1 | 112 / 138,7 | 557 / 146,2 | 1133 / 144,9 |
+| 0.9.7 new2 | 112 / 140,2 | 556 / 146,2 | 1114 / 145,6 |
+
+Rerata dua nilai P95 pada 100 pengguna turun sekitar 28%, dengan laju permintaan hampir tetap. Ini perbandingan dua putaran singkat. Core membatasi transaksi REST dan kueri Studio yang bersaing untuk pool setelah pemeriksaan identitas dan pembacaan isi permintaan. Pengambilan metadata primary key memakai satu JOIN, urutan filter stabil, limit dan offset memakai parameter SQL. Hak akses dan metadata tetap diperiksa pada setiap transaksi.
+
+Pada new1, akumulasi tunggu pool mencapai 55,7 detik dan antrean Core 1.841,3 detik. Pada base1 tunggu pool mencapai 1.760,5 detik. Hitungan ini menjumlahkan permintaan paralel, termasuk saat Realtime diuji. Sebagian besar penantian berpindah ke Core. P95 yang lebih rendah tidak berarti total waktu tunggu turun. Sampel PostgreSQL saat beban aktif juga menunjukkan WalSync dan penantian lock. Sampel tersebut belum cukup untuk menentukan penyebab setiap galat.
+
+## Pengujian berkelanjutan
+
+Di proyek uji yang disiapkan dengan langkah di bawah, jalankan `python3 measure.py --sustained > long.json` ketika sesi masih aktif. Klien menjalankan 20 siklus per pengguna, 100 pengguna, total 10.000 permintaan. Pengujian berhenti pada galat pertama. Sesudah kegagalan gunakan proyek uji bersih agar baris sisa tidak memengaruhi pemeriksaan RLS.
+
+Dua percobaan 0.9.6 berhenti saat menerima HTTP 503 pada POST dan PATCH. Log database mencatat pembatalan COMMIT. Kedua percobaan tidak menghasilkan distribusi latensi lengkap. Percobaan 0.9.7 dalam long97.json menyelesaikan 10.000 permintaan dalam 69,54 detik pada 143,8 permintaan/detik dengan P95 1.134 ms. Pengulangan dengan biner final (final97.json) menyelesaikan 10.000 permintaan lagi dalam 68,36 detik pada 146,3 permintaan/detik dan P95 1.130 ms. Kedua putaran 0.9.7 lulus seluruh pemeriksaan. Ini belum mengukur stabilitas selama berjam-jam.
+
+## Pagination REST di Mac
+
+Setelah build, jalankan `SLB_TEST_PAGES=1 sh scripts/test-core.sh`. Klaster sementara berisi 100.000 baris berurutan. Skrip pages.py meminta 50 baris yang sama setelah ID 90000, memeriksa semua ID dan menyelang-nyeling urutan pengukuran. Dua putaran pemanasan dikeluarkan. Median 20 pengukuran per metode dalam pages.json mencapai 28,35 ms untuk offset dan 0,38 ms untuk page.after. Besar peningkatan bergantung pada indeks, posisi halaman, filter dan perangkat.
+
+---
+
 # Superlightbase 0.9.6 · Raspberry Pi 4
 
 Pengukuran 14 Desember 2026, Linux ARM64. Klien Go dan tiga container Docker berjalan di Pi yang sama. HTTPS dan WSS melalui Caddy di loopback. Setiap putaran memakai proyek uji terpisah dari layanan utama, dengan 100 akun sintetis yang disiapkan sebelum pengukuran. Data mentah tersedia di folder results.

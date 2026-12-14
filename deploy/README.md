@@ -1,4 +1,4 @@
-# Superlightbase 0.9.6 di Docker
+# Superlightbase 0.9.7 di Docker
 
 Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
 
@@ -60,3 +60,5 @@ Jalankan pengukuran dari klien dengan terowongan SSH aktif. Gunakan `python3 dep
 Docker membatasi pool Core ke 6 koneksi. Atur SLB_MAX_CONNECTIONS di .env (1–100) dan jalankan kembali sh deploy/up.sh untuk menyesuaikannya. Sisakan kapasitas PostgreSQL untuk proses lain. Core di luar Compose tetap memakai 10 secara bawaan. Koneksi menganggur dapat ditutup setelah satu menit.
 
 Buka Metrik melalui Studio lokal atau terowongan SSH. Bandingkan laju permintaan, P95 dan waktu tunggu pool saat beban berubah. CPU 100% berarti satu inti. Heap Go hanya mencakup objek di heap Core. Penghitung kumulatif dan riwayat 15 menit direset saat proses dimulai ulang.
+
+Sejak 0.9.7, /metrics lokal juga melaporkan transaction_queue.waiting, wait_count dan wait_ms untuk transaksi REST dan kueri Studio setelah autentikasi. Bandingkan selisih wait_ms dan db_wait_ms dalam interval yang sama. Keduanya berupa akumulasi waktu tunggu semua permintaan dan dapat melebihi durasi pengamatan.

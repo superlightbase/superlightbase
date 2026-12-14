@@ -1,0 +1,62 @@
+{
+  "seconds": 69.71556285908446,
+  "stages": [
+    {
+      "all": {
+        "n": 10000,
+        "p50_ms": 743.971211,
+        "p95_ms": 1133.864616
+      },
+      "create": {
+        "n": 2000,
+        "p50_ms": 1068.778991,
+        "p95_ms": 1200.419709
+      },
+      "delete": {
+        "n": 2000,
+        "p50_ms": 1034.676493,
+        "p95_ms": 1176.357221
+      },
+      "jwt": {
+        "n": 2000,
+        "p50_ms": 12.540517,
+        "p95_ms": 102.31075
+      },
+      "per_second": 143.79379931240047,
+      "read": {
+        "n": 2000,
+        "p50_ms": 675.758243,
+        "p95_ms": 1017.288804
+      },
+      "seconds": 69.544027961,
+      "update": {
+        "n": 2000,
+        "p50_ms": 739.413247,
+        "p95_ms": 1078.796642
+      },
+      "users": 100
+    }
+  ],
+  "containers": {
+    "core": {
+      "cpu_one_core_pct": 36.51,
+      "initial_rss_mib": 27.27,
+      "peak_rss_mib": 31.12
+    },
+    "db": {
+      "cpu_one_core_pct": 32.06,
+      "initial_rss_mib": 238.21,
+      "peak_rss_mib": 260.73
+    },
+    "gateway": {
+      "cpu_one_core_pct": 27.12,
+      "initial_rss_mib": 68.63,
+      "peak_rss_mib": 82.82
+    }
+  },
+  "db_max": 6,
+  "db_wait_count": 17330,
+  "db_wait_ms": 92326,
+  "queue_wait_count": 7981,
+  "queue_wait_ms": 6282549
+}

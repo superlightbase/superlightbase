@@ -10,7 +10,7 @@ const app = createClient("http://127.0.0.1:8090", process.env.SLB_API_KEY)
 const rows = await app.from("products").select("*").gte("stock", 1).order("name").limit(10)
 ```
 
-This example runs on a trusted server with examples/pos.sql installed. Check table names and grants first. For GET /rest/v1/{table}, use eq, neq, gt, gte, lt, lte, like, ilike, isNull or notNull. Select returns whole rows. Default page size is 50, maximum 100. Offset paginates. Include accepts one unambiguous parent. Use a fresh builder to repeat a query. Insert takes one object. Update and delete require eq on every primary key component. Never guess a write filter. RPC uses `app.rpc(name, args)` for a granted function with one jsonb argument. Return text for numbers outside JavaScript's safe integer range.
+This example runs on a trusted server with examples/pos.sql installed. Check table names and grants first. For GET /rest/v1/{table}, use eq, neq, gt, gte, lt, lte, like, ilike, isNull or notNull. Select returns whole rows. Default page size is 50, maximum 100. Core 0.9.7 with SDK 0.8.3 supports `.after({id: last.id})` for GET in ascending default key order. Supply all primary key fields from the last row, retain filters and omit offset and order. Raw REST accepts URL-encoded page.after JSON with string values. Keep offset for custom ordering and older clients. Include accepts one unambiguous parent. Use a fresh builder to repeat a query. Insert takes one object. Update and delete require eq on every primary key component. Never guess a write filter. RPC uses `app.rpc(name, args)` for a granted function with one jsonb argument. Return text for numbers outside JavaScript's safe integer range.
 
 ## Accounts
 

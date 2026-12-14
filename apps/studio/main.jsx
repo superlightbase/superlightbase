@@ -487,14 +487,38 @@ function App() {
                       ]}
                     />
                     <Details
+                      title={t("Antrean Core", "Core queue")}
+                      items={[
+                        [
+                          t("Sedang menunggu", "Waiting now"),
+                          m.transaction_queue.waiting,
+                        ],
+                        [
+                          t("Total antrean", "Total waits"),
+                          m.transaction_queue.wait_count,
+                        ],
+                        [
+                          t("Rerata tunggu", "Average wait"),
+                          m.transaction_queue.wait_count
+                            ? (
+                                m.transaction_queue.wait_ms /
+                                m.transaction_queue.wait_count
+                              ).toFixed(2) + " ms"
+                            : "—",
+                        ],
+                        [
+                          t("Total waktu", "Total wait time"),
+                          (m.transaction_queue.wait_ms / 1000).toFixed(2) +
+                            " s",
+                        ],
+                      ]}
+                    />
+                    <Details
                       title={"PostgreSQL " + info.postgres}
                       items={[
                         [t("Terbuka", "Open"), m.db_open + " / " + m.db_max],
                         [t("Menganggur", "Idle"), m.db_idle],
-                        [
-                          t("Antrean kumulatif", "Total waits"),
-                          m.db_wait_count,
-                        ],
+                        [t("Total antrean", "Total waits"), m.db_wait_count],
                         [
                           t("Rerata tunggu", "Average wait"),
                           m.db_wait_count
@@ -525,8 +549,8 @@ function App() {
                   </div>
                   <p className="performanceNote">
                     {t(
-                      "Grafik diperbarui setiap 2 detik. CPU 100% setara satu inti. P95 memakai hingga 512 permintaan terakhir ke REST, Auth, Storage dan API agen. Penghitung dimulai saat Core aktif.",
-                      "Chart updates every 2 seconds. CPU 100% equals one core. P95 uses up to 512 recent REST, Auth, Storage and agent API requests. Counters start with Core.",
+                      "Grafik diperbarui setiap 2 detik. CPU 100% setara satu inti. P95 memakai hingga 512 permintaan terakhir ke REST, Auth, Storage dan API agen. Antrean Core mencakup transaksi REST dan kueri Studio setelah autentikasi. PostgreSQL mencatat waktu tunggu koneksi semua layanan. Penghitung dimulai saat Core aktif.",
+                      "Chart updates every 2 seconds. CPU 100% equals one core. P95 uses up to 512 recent REST, Auth, Storage and agent API requests. The Core queue covers REST transactions and Studio queries after authentication. PostgreSQL pool waits include all services. Counters start with Core.",
                     )}{" "}
                     · {m.goroutines} goroutines · CPU{" "}
                     {m.cpu_seconds_total.toFixed(2)} s

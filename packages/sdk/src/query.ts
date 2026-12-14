@@ -84,6 +84,12 @@ export class Query<R> implements PromiseLike<R> {
   }
   private read(key: string, value: string) {
     if (this.method !== "GET") throw new TypeError("Read-only parameter");
+    if (
+      (key === "page.after" &&
+        (this.params.has("offset") || this.params.has("order"))) ||
+      (this.params.has("page.after") && (key === "offset" || key === "order"))
+    )
+      throw new TypeError("Cursor requires default primary key order");
     return this.param(key, value, true);
   }
   order(column: string, direction: "asc" | "desc" = "asc") {
@@ -101,6 +107,22 @@ export class Query<R> implements PromiseLike<R> {
   }
   limit(n: number) {
     return this.read("limit", integer(n, 1, 100));
+  }
+  after(key: Record<string, string | number | boolean>) {
+    const entries = Object.entries(key);
+    if (!entries.length || Array.isArray(key))
+      throw new TypeError("Invalid cursor");
+    const cursor = Object.fromEntries(
+      entries.map(([col, value]) => {
+        if (
+          !["string", "number", "boolean"].includes(typeof value) ||
+          (typeof value === "number" && !Number.isSafeInteger(value))
+        )
+          throw new TypeError("Use a string for decimal or large keys");
+        return [identifier(col), String(value)];
+      }),
+    );
+    return this.read("page.after", JSON.stringify(cursor));
   }
   offset(n: number) {
     return this.read("offset", integer(n));

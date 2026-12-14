@@ -1,6 +1,7 @@
 """Exercise the live REST endpoints on the private cluster from test-core.sh."""
 import json
 import sys
+from urllib.parse import urlencode
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError
@@ -24,11 +25,18 @@ def call(method, path, body=None, status=200, token=key):
         return value
 
 
+def page(table, key, suffix="", status=200):
+    return call("GET", table + "?" + urlencode({"page.after": json.dumps(key)}) + suffix, status=status)
+
+
 call("GET", "products", status=401, token="wrong")
 for table in ["slb_migrations", "sales", "private_table"]:
     call("GET", table, status=404)
 call("POST", "rpc/private_func", {}, 404)
 assert call("GET", "inventory") == [{"store": 1, "product": 1, "qty": 2}]
+assert page("inventory", {"store":"1","product":"0"}) == [{"store":1,"product":1,"qty":2}]
+assert page("inventory", {"store":"1","product":"1"}) == []
+page("inventory", {"product":"0"}, status=400)
 call("POST", "inventory", {"store": 2, "product": 2, "qty": 1}, 403)
 call("PATCH", "inventory?product=eq.1", {"qty": 3}, 400)
 call("PATCH", "inventory?store=eq.2&product=eq.1", {"qty": 3}, 404)
@@ -50,6 +58,14 @@ call("DELETE", f"categories?id=eq.{cat['id']}", status=409)
 assert call("GET", "products?order=stock.desc&limit=1&offset=1") == [tea]
 assert call("GET", "products?stock=gte.1&include=categories") == [dict(coffee, categories=cat)]
 assert call("GET", "products?category_id=is.null&include=categories")[0]["categories"] is None
+cursor = {"id":str(coffee["id"])}
+assert page("products",cursor,"&limit=1&stock=eq.0") == [tea]
+assert page("products",cursor,"&include=categories") == [dict(tea,categories=None)]
+assert page("products",{"id":str(tea["id"])}) == []
+for invalid in ({}, {"id":None}, {"wrong":"1"}, {"id":1}, {"id":"x"}, {"id":"1","other":"2"}):
+    page("products",invalid,status=400)
+for suffix in ("&order=id.desc","&offset=0","&page.after=x"):
+    page("products",cursor,suffix,400)
 tea_path = f"products?id=eq.{tea['id']}"
 assert call("PATCH", tea_path, {"stock": 1})["stock"] == 1
 call("DELETE", tea_path)

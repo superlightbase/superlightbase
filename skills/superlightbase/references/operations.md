@@ -42,3 +42,5 @@ For a Python receiver, adapt [verify_delivery.py](../scripts/verify_delivery.py)
 ## Performance (0.9.6+)
 
 Use Studio Metrics over loopback or the existing SSH tunnel. Local /metrics reports api.p95_ms over up to 512 completed REST, Auth, Storage and Agent requests, plus cumulative 4xx and 5xx counts. Compare deltas of db_wait_ms and db_wait_count within one process lifetime. Local /studio/live samples rps, cpu_pct (100 per core) and heap bytes every two seconds for 15 minutes. Docker defaults to 6 pooled connections and standalone Core to 10. SLB_MAX_CONNECTIONS accepts 1–100. Run benchmarks/load only against a disposable project with synthetic accounts.
+
+Core 0.9.7 reports transaction_queue.waiting and cumulative wait_count and wait_ms separately from the database pool. Compare both wait times and end-to-end P95 when tuning. The transaction queue covers REST and Studio queries after authentication. The pool also serves Auth and other consumers.

@@ -269,3 +269,20 @@ test("MFA challenges are not sessions and are omitted from serialization", async
   assert(!JSON.stringify(pending).includes("private-value"));
   assert.equal((await pending.verify("123456")).access_token, "completed");
 });
+test("keyset pages preserve composite keys and reject conflicting sort or offset", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json([]),
+  );
+  const q = table.select("*").limit(2);
+  const page = q.after({ id: "9223372036854775807", store: 2 });
+  await page;
+  const params = new URL(fetch.mock.calls[0].arguments[0]).searchParams;
+  assert.deepEqual(JSON.parse(params.get("page.after")), {
+    id: "9223372036854775807",
+    store: "2",
+  });
+  assert.throws(() => page.offset(0));
+  assert.throws(() => q.order("id").after({ id: 1 }));
+  assert.throws(() => q.after({ id: 2 ** 54 }));
+  assert.throws(() => q.after({}));
+});

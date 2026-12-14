@@ -1,6 +1,7 @@
 """Exercise user sessions against two Core processes sharing a private database."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+from urllib.parse import urlencode
 from pathlib import Path
 import secrets
 import sys
@@ -74,6 +75,7 @@ call(item, ta, {"owner_id":b["user"]["id"]}, 403, "PATCH")
 call(notes, tb, {"body":"foreign","owner_id":a["user"]["id"]}, 403)
 for token, expected in [(ta,[note]),(tb,[]),(ta,[note])]:
     assert call(notes, token) == expected
+    assert call(notes + "?" + urlencode({"page.after": json.dumps({"id":"00000000-0000-0000-0000-000000000000"})}), token) == expected
     assert call("rest/v1/rpc/note_count", token, {}) == {"count":len(expected)}
 sessions = call(auth+"sessions", ta)
 assert len(sessions)==2 and sum(s["current"] for s in sessions)==1
