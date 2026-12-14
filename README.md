@@ -1,10 +1,10 @@
 # Superlightbase
 
-## SDK JavaScript dan TypeScript 0.7.2
+## SDK JavaScript dan TypeScript 0.8.0
 
 [Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
 
-Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.7.2 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.
+Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.8.0 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.
 
 Untuk membangun paket dan menguji SDK dengan dua proses Core, siapkan binary Core sesuai langkah di bawah lalu jalankan dari root proyek.
 
@@ -15,7 +15,7 @@ SLB_TEST_SDK=1 sh scripts/test-core.sh
 
 Untuk pengujian S3 dengan emulator Raspberry Pi, gunakan `SLB_TEST_SDK=1 python3 scripts/studio-emulator.py --test`.
 
-## Developer Center 0.7.2
+## Developer Center 0.8.0
 
 Buka [Developer Center](http://127.0.0.1:8090/#developer) di Studio. Pilih tabel, kolom pengurutan dan jumlah baris. Salin contoh JavaScript atau TypeScript ke aplikasi Node.js dengan SDK lokal. Siapkan SLB_API_KEY di server atau SLB_ACCESS_TOKEN untuk tabel khusus pengguna. Contoh TypeScript memerlukan deklarasi Node.js untuk process.env.
 
@@ -23,7 +23,7 @@ Tab **Tipe skema** menghasilkan tipe baris untuk semua tabel API yang terlihat d
 
 API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kali menjalankan kueri. Hasil dapat memuat data pribadi. Klik **Bersihkan** untuk menghapusnya dari layar. Kuota API dan aturan RLS tetap berlaku.
 
-## Core Go 0.7.2
+## Core Go 0.8.0
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -257,6 +257,32 @@ Ganti 1 dengan ID hasil POST. RPC sell mengembalikan sold, replay jika struk yan
 - Filter digabung dengan AND. Operator tersedia meliputi eq, neq, gt, gte, lt, lte, like, ilike, is.null dan not.is.null. Gunakan %25 untuk wildcard persen. GET mencadangkan nama parameter limit (default 50, maksimum 100), offset, order (misalnya stock.desc,name.asc) dan include. Primary key menjadi pengurutan akhir. Include menerima satu nama tabel induk dengan satu relasi foreign key yang jelas dan izin SELECT langsung.
 - RPC menerima satu argumen jsonb dan mengembalikan jsonb. Gunakan nama unik tanpa overload, cabut EXECUTE dari PUBLIC dan berikan EXECUTE langsung ke slb_api_user. Seluruh operasi per permintaan memakai transaksi dengan SET LOCAL ROLE. Lihat [contoh SQL](examples/pos.sql). Tes integrasi juga mencakup RLS dengan kebijakan contoh, izin role, kunci gabungan dan transaksi bersamaan.
 
+### Pengaturan autentikasi dan SMTP
+
+Migrasi 00009 menambah pengaturan, status verifikasi, digest kode email dan riwayat login. Akun lama tetap bisa masuk dan ditandai belum terverifikasi. Aplikasi menentukan apakah akses tertentu memerlukan email terverifikasi. Core tidak mengirim email otomatis saat signup.
+
+Buka [Autentikasi](http://127.0.0.1:8090/#auth) dengan token dari `./bin/slb admin-token`. Atur durasi sesi baru 1–90 hari dan token akses baru 5–60 menit. Tanggal kedaluwarsa sesi lama tetap. Riwayat menampilkan 20 login terakhir untuk akun yang dikenal, termasuk kegagalan pemeriksaan password. Core menyimpan sekitar 1.000 entri terakhir.
+
+Email nonaktif secara default. Siapkan variabel lingkungan berikut pada setiap proses Core sebelum memulai layanan.
+
+| Variabel | Penggunaan |
+|---|---|
+| SLB_SMTP_RELAY | Host dan port, misalnya smtp.example.com:587. Port 465 memakai TLS langsung, port lain wajib STARTTLS. |
+| SLB_SMTP_USER dan SLB_SMTP_PASSWORD | Keduanya untuk AUTH PLAIN melalui TLS. Kosongkan keduanya untuk relay tanpa autentikasi. Jangan simpan kredensial dalam repositori. |
+| SLB_SMTP_CA_FILE | Opsional, berkas CA PEM khusus relay privat yang menggantikan CA sistem untuk SMTP. |
+
+Di **Email & SMTP**, pilih relay yang diizinkan server, isi email pengirim dan simpan. Setiap templat teks harus memiliki satu `{{code}}` dan maksimal 2.048 byte. Kode acak 32 karakter berlaku selama 15 menit, sekali pakai per tujuan. Ada jeda satu menit per akun dan tujuan. Pengiriman berjalan di latar belakang tanpa antrean persisten. Respons ok berarti permintaan diterima, tanpa menjamin email sampai. Server memberi respons generik untuk alamat yang tidak terdaftar. Status 503 menandakan fitur belum tersedia atau konfigurasi tidak dapat dibaca.
+
+| Jalur | Akses | JSON |
+|---|---|---|
+| POST /auth/v1/request-verification | JWT | Tanpa isi |
+| POST /auth/v1/verify-email | JWT | code |
+| GET /auth/v1/email-status | JWT | Mengembalikan verified |
+| POST /auth/v1/forgot-password | Publik | email |
+| POST /auth/v1/reset-password | Publik | email, code, password |
+
+Reset yang berhasil mencabut seluruh sesi akun dan mengharuskan login baru. Uji lokal setelah membangun Core dan SDK dengan `SLB_TEST_MAIL=1 SLB_TEST_SDK=1 sh scripts/test-core.sh`. Pengujian memerlukan OpenSSL dan memakai SMTP STARTTLS sementara di loopback.
+
 ### Autentikasi dan sesi
 
 Gunakan JSON untuk POST. Login dan pendaftaran menerima email serta password sepanjang minimal 12 karakter dan maksimal 1.024 byte. Batas isi permintaan kredensial dan refresh 8 KiB. Login dan pendaftaran berbagi batas 10 permintaan awal, pulih satu per detik per proses, dengan dua proses hashing bersamaan. Kode 429 berarti klien perlu menunggu.
@@ -271,7 +297,7 @@ Gunakan JSON untuk POST. Login dan pendaftaran menerima email serta password sep
 | DELETE /auth/v1/sessions/{id} | Bearer JWT | Cabut sesi sendiri berdasarkan ID |
 | POST /auth/v1/logout | Bearer JWT | Cabut sesi saat ini |
 
-Signup, login dan refresh menghasilkan `access_token`, `refresh_token`, `expires_in` dalam detik dan `user`. JWT HS256 berlaku hingga 15 menit. Server memeriksa sesi aktif setiap permintaan. Sesi berakhir 30 hari setelah dibuat. Kirim satu permintaan refresh pada satu waktu dan ganti kedua token bersama-sama. Pemakaian ulang token refresh lama mencabut sesi terkait, termasuk pasangan yang baru diterbitkan. Login ulang jika rotasi terputus dan hasilnya tidak diketahui.
+Signup, login dan refresh menghasilkan `access_token`, `refresh_token`, `expires_in` dalam detik dan `user`. Secara default JWT HS256 berlaku hingga 15 menit. Server memeriksa sesi aktif setiap permintaan. Sesi secara default berakhir 30 hari setelah dibuat. Kirim satu permintaan refresh pada satu waktu dan ganti kedua token bersama-sama. Pemakaian ulang token refresh lama mencabut sesi terkait, termasuk pasangan yang baru diterbitkan. Login ulang jika rotasi terputus dan hasilnya tidak diketahui.
 
 Contoh dari root proyek setelah memasang notes.sql, dengan api_key bawaan. Gunakan email uji baru. Untuk akun yang sudah ada, gunakan jalur /auth/v1/login dan ganti argumen key dengan string kosong.
 
@@ -297,7 +323,7 @@ call("/auth/v1/logout", jwt, {})
 
 REST menempatkan identitas JWT dalam transaksi dengan role slb_authenticated. Beri role ini izin per tabel atau fungsi secara eksplisit. Aktifkan RLS pada setiap tabel pribadi dan gunakan `slb.uid()` dalam USING serta WITH CHECK. Fungsi ini menghasilkan NULL untuk API key aplikasi. [Contoh catatan](examples/notes.sql) mencakup pembacaan, penulisan dan RPC note_count. [Contoh POS](examples/pos.sql) tetap khusus role aplikasi.
 
-Skema privat slb_auth menyimpan akun, hash Argon2id v1 (19 MiB, dua iterasi, paralelisme satu, salt acak 16 byte), sesi, digest SHA-256 refresh token dan kunci penandatanganan acak untuk proses yang berbagi database. Lindungi cadangan database seperti kredensial server. Akun Core terpisah dari akun Studio Node. Verifikasi email dan pemulihan kata sandi belum tersedia.
+Skema privat slb_auth menyimpan akun, hash Argon2id v1 (19 MiB, dua iterasi, paralelisme satu, salt acak 16 byte), sesi, digest SHA-256 refresh token dan kunci penandatanganan acak untuk proses yang berbagi database. Lindungi cadangan database seperti kredensial server. Akun Core terpisah dari akun Studio Node. Verifikasi email dan pemulihan kata sandi memakai SMTP yang diaktifkan admin.
 
 ## Prototipe Node dan Studio 0.0.1
 

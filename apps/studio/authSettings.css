@@ -1,0 +1,102 @@
+.authPolicy,
+.authPolicy form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.authPolicy form {
+  max-width: none;
+}
+.authPolicy input {
+  margin: 0;
+}
+.authPolicy {
+  padding: 20px;
+}
+.authPolicy h2,
+.policyTabs,
+.policyEntry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.policyTabs,
+.policyEntry,
+.authPolicy header {
+  flex-wrap: wrap;
+}
+.authPolicy h2 svg,
+.authPolicy [aria-pressed="true"] {
+  color: var(--blue);
+}
+.authPolicy [aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--blue);
+}
+.authPolicy fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.authPolicy fieldset p {
+  grid-column: 1/-1;
+}
+.authPolicy label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.authPolicy :is(input, select, textarea, button) {
+  min-height: 44px;
+  min-width: 0;
+}
+.authPolicy textarea {
+  background: var(--card);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+  color: inherit;
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: 8px;
+}
+.authPolicy p,
+.policyEntry time {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.policyEntry {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.policyEntry strong {
+  margin-right: auto;
+}
+.authPolicy :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .authPolicy {
+    padding: 14px;
+  }
+  .policyTabs button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 680px) {
+  .authPolicy fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

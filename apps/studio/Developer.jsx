@@ -46,7 +46,7 @@ function CopyButton({ text }) {
     </button>
   );
 }
-const install = "npm install ./superlightbase-sdk-0.7.2.tgz";
+const install = "npm install ./superlightbase-sdk-0.8.0.tgz";
 
 function Playground({ path, app }) {
   const [result, set] = useState(null);
@@ -194,7 +194,7 @@ export default function Developer({ tables }) {
         <div>
           <h2>
             <Terminal />
-            SDK 0.7.2 · Node.js 22+
+            SDK 0.8.0 · Node.js 22+
           </h2>
           <p>
             {t(

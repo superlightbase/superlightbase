@@ -14,7 +14,6 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-const accessLifetime = 15 * time.Minute
 const issuer = "superlightbase-core"
 const audience = "slb-access"
 
@@ -70,7 +69,11 @@ type accessClaims struct {
 
 func (s *Service) issue(ctx context.Context, tx *sql.Tx, user Identity, until time.Time) (tokens, error) {
 	now := time.Now()
-	expiry := now.Add(accessLifetime)
+	var minutes int
+	if err := tx.QueryRowContext(ctx, "SELECT minutes FROM slb_auth.settings WHERE singleton").Scan(&minutes); err != nil {
+		return tokens{}, err
+	}
+	expiry := now.Add(time.Duration(minutes) * time.Minute)
 	if until.Before(expiry) {
 		expiry = until
 	}

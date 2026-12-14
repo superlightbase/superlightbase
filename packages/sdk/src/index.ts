@@ -109,6 +109,11 @@ function userClient(origin: string, jwt: string | TokenSource) {
   return {
     ...dataClient(origin, jwt),
     auth: {
+      requestVerification: () =>
+        json<{ ok: boolean }>("/auth/v1/request-verification", "POST"),
+      verifyEmail: (code: string) =>
+        json<{ ok: boolean }>("/auth/v1/verify-email", "POST", { code }),
+      emailStatus: () => json<{ verified: boolean }>("/auth/v1/email-status"),
       me: () => json<Identity>("/auth/v1/me"),
       sessions: () => json<SessionInfo[]>("/auth/v1/sessions"),
       logout: () => json<{ ok: boolean }>("/auth/v1/logout", "POST"),
@@ -217,6 +222,10 @@ export function createClient(url: string, apiKey?: string) {
     ...dataClient(origin, apiKey),
     asUser: (jwt: string) => userClient(origin, checked(jwt)),
     auth: {
+      forgotPassword: (email: string) =>
+        json<{ ok: boolean }>("/auth/v1/forgot-password", "POST", { email }),
+      resetPassword: (input: Credentials & { code: string }) =>
+        json<{ ok: boolean }>("/auth/v1/reset-password", "POST", input),
       signUp: (input: Credentials) =>
         transport(origin, checked(apiKey)).json<Session>(
           "/auth/v1/signup",

@@ -24,7 +24,9 @@ work=$(mktemp -d /tmp/slb-core.XXXXXXXX)
 cd "$work"
 first=
 second=
+mail_pid=
 cleanup() {
+    if [ -n "$mail_pid" ]; then kill "$mail_pid" 2>/dev/null || true; fi
     for pid in "$first" "$second"; do
         if [ -n "$pid" ]; then
             kill "$pid" 2>/dev/null || true
@@ -62,6 +64,16 @@ print(*(sock.getsockname()[1] for sock in sockets))
 PY
 )
 set -- $ports
+if [ "${SLB_TEST_MAIL:-}" = 1 ]; then
+    unset SLB_SMTP_USER SLB_SMTP_PASSWORD
+    python3 "$root/scripts/test-mail.py" &
+    mail_pid=$!
+    for attempt in $(seq 1 100); do
+        if [ -s smtp.port ]; then break; fi
+        sleep 0.1
+    done
+    export SLB_SMTP_RELAY="127.0.0.1:$(cat smtp.port)" SLB_SMTP_CA_FILE="$PWD/test.crt"
+fi
 SLB_PORT="$1" "$binary" start 2>one.log &
 first=$!
 SLB_STORAGE_BACKEND=local SLB_PORT="$2" "$binary" start 2>two.log &
@@ -99,6 +111,9 @@ python3 "$root/scripts/test-backups.py" "$1" "$binary"
 "$client" "$1" "$2" "$binary" "$first"
 if [ "${SLB_TEST_SDK:-}" = 1 ]; then
     node "$root/packages/sdk/test/integration.mjs" "$1" "$2" "$binary"
+fi
+if [ "${SLB_TEST_MAIL:-}" = 1 ]; then
+    node "$root/packages/sdk/test/email.mjs" "$1" "$2" "$binary"
 fi
 python3 "$root/scripts/test-security.py" "$1" "$2" "$binary"
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10

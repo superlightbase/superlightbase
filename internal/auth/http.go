@@ -20,10 +20,15 @@ import (
 )
 
 var (
-	invalid   = errors.New("invalid input")
-	duplicate = errors.New("duplicate account")
-	busy      = errors.New("busy")
+	invalidSettings = errors.New("invalid auth settings")
+	invalid         = errors.New("invalid input")
+	duplicate       = errors.New("duplicate account")
+	busy            = errors.New("busy")
 )
+
+func passwordHash(password string, salt []byte) []byte {
+	return argon2.IDKey([]byte(password), salt, 2, 19*1024, 1, 32)
+}
 
 type credentialMode int
 
@@ -57,8 +62,11 @@ func (s *Service) credentials(ctx context.Context, mode credentialMode, email, p
 		}
 	}
 	// v1: same work for unknown accounts, bounded to two hashes at a time.
-	hash := argon2.IDKey([]byte(password), salt, 2, 19*1024, 1, 32)
+	hash := passwordHash(password, salt)
 	if !signup && subtle.ConstantTimeCompare(hash, expected) != 1 {
+		if user.ID != "" {
+			_ = logLogin(ctx, s.db, user.ID, false)
+		}
 		return tokens{}, unauthorized
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -76,6 +84,16 @@ func (s *Service) credentials(ctx context.Context, mode credentialMode, email, p
 			return tokens{}, err
 		}
 	}
+	if !signup {
+		// Serialize with password reset. A hash checked before reset must not create a session afterwards.
+		var locked string
+		if err = tx.QueryRowContext(ctx, "SELECT id FROM slb_auth.users WHERE id=$1 AND argon2id_v1=$2 FOR UPDATE", user.ID, expected).Scan(&locked); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return tokens{}, unauthorized
+			}
+			return tokens{}, err
+		}
+	}
 	if mode == adminCreate {
 		return tokens{User: user}, tx.Commit()
 	}
@@ -83,11 +101,15 @@ func (s *Service) credentials(ctx context.Context, mode credentialMode, email, p
 		return tokens{}, err
 	}
 	var until time.Time
-	err = tx.QueryRowContext(ctx, "INSERT INTO slb_auth.sessions(user_id) VALUES($1) RETURNING id,expires_at", user.ID).Scan(&user.Session, &until)
+	err = tx.QueryRowContext(ctx, "INSERT INTO slb_auth.sessions(user_id,expires_at) SELECT $1,now()+days*interval '1 day' FROM slb_auth.settings WHERE singleton RETURNING id,expires_at", user.ID).Scan(&user.Session, &until)
 	if err != nil {
 		return tokens{}, err
 	}
-	return s.issue(ctx, tx, user, until)
+	result, err := s.issue(ctx, tx, user, until)
+	if !signup && err == nil {
+		_ = logLogin(ctx, s.db, user.ID, true)
+	}
+	return result, err
 }
 
 type session struct {
@@ -135,6 +157,8 @@ func reply(w http.ResponseWriter, value any, err error) {
 		message := "Layanan autentikasi tidak tersedia"
 		status = 503
 		switch err {
+		case invalidSettings:
+			status, message = 400, "Periksa pengaturan sesi, SMTP dan templat email"
 		case invalid:
 			status, message = 400, "Periksa isian, format email dan kata sandi (minimal 12 karakter)"
 		case unauthorized:
@@ -189,6 +213,7 @@ func (s *Service) Mount(router chi.Router) {
 				next.ServeHTTP(w, r.WithContext(ctx))
 			})
 		})
+		s.mountEmail(r)
 		r.Post("/signup", passwordHandler(signupMode))
 		r.Post("/login", passwordHandler(loginMode))
 		r.Post("/refresh", func(w http.ResponseWriter, r *http.Request) {

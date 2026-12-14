@@ -43,14 +43,15 @@ func IssueAdminToken(ctx context.Context, url string) (string, error) {
 }
 
 type account struct {
-	ID      string    `json:"id"`
-	Email   string    `json:"email"`
-	Created time.Time `json:"created_at"`
-	Active  int       `json:"active"`
+	ID       string    `json:"id"`
+	Email    string    `json:"email"`
+	Created  time.Time `json:"created_at"`
+	Verified bool      `json:"verified"`
+	Active   int       `json:"active"`
 }
 
 func (s *Service) accounts(ctx context.Context, search string, offset int) ([]account, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT u.id,u.email,u.created_at,
+	rows, err := s.db.QueryContext(ctx, `SELECT u.id,u.email,u.created_at,u.verified_at IS NOT NULL,
  (SELECT count(*) FROM slb_auth.sessions s WHERE s.user_id=u.id AND s.expires_at>now())
  FROM slb_auth.users u WHERE strpos(u.email,lower($1))>0
  ORDER BY u.created_at DESC,u.id LIMIT 21 OFFSET $2`, search, offset)
@@ -61,7 +62,7 @@ func (s *Service) accounts(ctx context.Context, search string, offset int) ([]ac
 	list := []account{}
 	for rows.Next() {
 		var a account
-		if err := rows.Scan(&a.ID, &a.Email, &a.Created, &a.Active); err != nil {
+		if err := rows.Scan(&a.ID, &a.Email, &a.Created, &a.Verified, &a.Active); err != nil {
 			return nil, err
 		}
 		list = append(list, a)
@@ -96,6 +97,7 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 				s.audit(w, r.WithContext(ctx), next, digest)
 			})
 		})
+		s.mountSettings(r)
 		r.Get("/security", s.accessOverview)
 		r.Post("/security/keys/{action}", s.changeKey)
 		schema.Mount(r, s.db)

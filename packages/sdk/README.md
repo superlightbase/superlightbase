@@ -1,10 +1,10 @@
-# Superlightbase SDK 0.7.2
+# Superlightbase SDK 0.8.0
 
-Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.7.2. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
+Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.8.0. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
 
 ## Instalasi lokal
 
-Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.7.2.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
+Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.8.0.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
 
 ## Database dan RPC
 
@@ -44,6 +44,27 @@ async function loadNotes(email, password) {
 ```
 
 Klien pengguna menyediakan auth.me(), auth.sessions(), auth.revokeSession(id) dan auth.logout(). Dengan asUser, kelola sesi di aplikasi. Panggil `client.auth.refresh(session.refresh_token)` sebelum kedaluwarsa, ganti kedua token dan buat klien pengguna baru. Dua refresh bersamaan dengan token sama pada satu klien berbagi satu permintaan. Jangan gunakan ulang token lama. Secara default SDK tidak menyimpan sesi ke disk atau mencoba ulang permintaan HTTP.
+
+## Verifikasi dan pemulihan akun
+
+Aktifkan SMTP di Studio terlebih dahulu. Pemanggilan berikut dijalankan pada tahap berbeda di aplikasi. client adalah hasil createClient dan user adalah hasil asUser atau manageSession.
+
+```js
+// Pengguna masuk meminta kode verifikasi
+await user.auth.requestVerification()
+
+// Setelah pengguna memasukkan kode dari email
+await user.auth.verifyEmail(code)
+const { verified } = await user.auth.emailStatus()
+
+// Di formulir lupa password
+await client.auth.forgotPassword(email)
+
+// Di formulir reset password
+await client.auth.resetPassword({email, code: resetCode, password: newPassword})
+```
+
+Gunakan kode yang sesuai tujuan dalam 15 menit. Tampilkan pesan permintaan yang sama untuk setiap alamat. Setelah reset, semua sesi dicabut. Bersihkan sesi aplikasi yang tersimpan dan minta pengguna login lagi.
 
 ## Sesi otomatis dan pemulihan Realtime
 

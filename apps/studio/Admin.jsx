@@ -1,3 +1,4 @@
+import AuthSettings from "./AuthSettings";
 import React, { useState, useRef, useEffect } from "react";
 import {
   Users,
@@ -437,6 +438,7 @@ export default function Admin({
       </div>
       {!modal && error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {manager && <AuthSettings {...{ api, perform, busy }} />}
       {!manager ? (
         <Unlock
           busy={busy}
@@ -515,7 +517,7 @@ export default function Admin({
               <span>
                 <b>{user.email}</b>
                 <small>
-                  {t("Terdaftar", "Created")} {date(user.created_at)}
+                  {t("Terdaftar", "Created")} {date(user.created_at)} · {user.verified ? t("Terverifikasi","Verified") : t("Belum diverifikasi","Unverified")}
                 </small>
               </span>
               <span className={user.active ? "good" : "neutral"}>
