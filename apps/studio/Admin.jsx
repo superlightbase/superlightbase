@@ -154,6 +154,7 @@ export default function Admin({
     body,
     key = token.current,
     restricted = false,
+    backend,
   ) {
     const upload = body instanceof File;
     const res = await fetch("/studio/admin/" + path, {
@@ -166,6 +167,7 @@ export default function Admin({
           ? {
               "Content-Type": "application/octet-stream",
               "X-File-Name": encodeURIComponent(body.name),
+              ...(backend ? { "X-Storage-Backend": backend } : {}),
               ...(restricted ? { "X-Restricted": "true" } : {}),
             }
           : body

@@ -181,10 +181,14 @@ func (s *Store) list(w http.ResponseWriter, r *http.Request, name string, admin 
 		fail(w, 400, "Filter tidak valid.")
 		return
 	}
-	rows, err := s.db.QueryContext(r.Context(), `SELECT json_build_object('id',f.id,'name',f.name,'size',f.size_bytes,'created',f.created_at,'sha256',f.sha256,'restricted',f.restricted,'backend',split_part(f.target,':',1))
+	active := ""
+	if s.remote != nil {
+		active = s.remote.target
+	}
+	rows, err := s.db.QueryContext(r.Context(), `SELECT json_build_object('id',f.id,'name',f.name,'size',f.size_bytes,'created',f.created_at,'sha256',f.sha256,'restricted',f.restricted,'backend',split_part(f.target,':',1),'available',f.target='local' OR f.target=$5)
  FROM slb_storage.files f JOIN slb_storage.buckets b ON b.name=f.bucket
  WHERE f.bucket=$1 AND ($2 OR (b.access<>'private' AND NOT f.restricted)) AND strpos(lower(f.name),lower($3))>0
- ORDER BY f.created_at DESC,f.id LIMIT 21 OFFSET $4`, name, admin, q.Get("q"), offset)
+ ORDER BY f.created_at DESC,f.id LIMIT 21 OFFSET $4`, name, admin, q.Get("q"), offset, active)
 	if err != nil {
 		report(w, err)
 		return
@@ -205,6 +209,12 @@ func (s *Store) list(w http.ResponseWriter, r *http.Request, name string, admin 
 	}
 	result := map[string]any{"files": files[:min(len(files), 20)], "more": len(files) > 20}
 	if admin {
+		stats, err := s.providers(r.Context())
+		if err != nil {
+			report(w, err)
+			return
+		}
+		result["providers"] = stats
 		result["bucket"] = name
 		result["buckets"] = buckets
 		result["max_size"] = MaxSize
@@ -234,12 +244,31 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 	var key [16]byte
 	rand.Read(key[:])
 	id := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(key[:])
+	remote := s.remote
+	if choice := r.Header.Get("X-Storage-Backend"); choice != "" {
+		if !admin {
+			fail(w, 403, "Hanya admin dapat memilih penyimpanan.")
+			return
+		}
+		switch choice {
+		case "local":
+			remote = nil
+		case "s3":
+			if remote == nil {
+				fail(w, 409, "S3 belum dikonfigurasi.")
+				return
+			}
+		default:
+			fail(w, 400, "Tujuan tidak valid.")
+			return
+		}
+	}
 	target := "local"
 	var f *os.File
-	if s.remote == nil {
+	if remote == nil {
 		f, err = s.root.OpenFile(id, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	} else {
-		target = s.remote.target
+		target = remote.target
 		f, err = os.CreateTemp("", "slb-upload-*")
 		if err == nil {
 			defer f.Close()
@@ -268,7 +297,7 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 	digest := sha256.New()
 	n, err := io.Copy(io.MultiWriter(f, digest), http.MaxBytesReader(w, r.Body, MaxSize))
 	var closeErr error
-	if s.remote == nil {
+	if remote == nil {
 		if err == nil {
 			err = f.Sync()
 		}
@@ -287,8 +316,8 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 		fail(w, 400, "File kosong.")
 		return
 	}
-	if s.remote != nil {
-		if err = s.remote.put(r.Context(), id, f, n); err != nil {
+	if remote != nil {
+		if err = remote.put(r.Context(), id, f, n); err != nil {
 			report(w, err)
 			return
 		}
@@ -397,6 +426,8 @@ func (s *Store) files(admin bool) http.HandlerFunc {
 
 func (s *Store) MountAdmin(r chi.Router) {
 	r.Get("/storage", s.catalog)
+	r.Post("/storage/providers/check", s.checkS3)
+	r.Post("/storage/{bucket}/files/{id}/migrate", s.migrate)
 	r.Post("/storage", s.bucket)
 	r.Patch("/storage/{bucket}", s.bucket)
 	r.Delete("/storage/{bucket}", s.bucket)

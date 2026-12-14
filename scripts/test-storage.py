@@ -25,8 +25,10 @@ files = bucket + "/files"
 api = "/storage/v1/reports/files"
 
 
-def call(path, key=admin, method="GET", data=None, status=200, name=None, server=port):
+def call(path, key=admin, method="GET", data=None, status=200, name=None, server=port, backend=None):
     headers = {"Authorization": "Bearer " + key}
+    if backend:
+        headers["X-Storage-Backend"] = backend
     if name is not None:
         headers["X-File-Name"] = quote(name, safe="")
     if isinstance(data, dict):
@@ -48,6 +50,12 @@ def call(path, key=admin, method="GET", data=None, status=200, name=None, server
 
 s3 = os.environ.get("SLB_TEST_S3") == "1"
 assert call(base)["backend"] == ("s3" if s3 else "local")
+stats = call(base)["providers"]
+assert stats["local"]["count"] == stats["cloud"]["count"] == 0
+assert stats["capacity"] >= stats["free"] > 0
+check = base + "/providers/check"
+call(check, app, "POST", status=401)
+call(check, method="POST", server=replica, status=409)
 call(base, app, status=401)
 call(base, method="POST", data={"name": "reports"})
 call(base, method="POST", data={"name": "reports"}, status=409)
@@ -64,6 +72,8 @@ conn.request("POST", files, headers={"Expect":"100-continue", "X-File-Name":"lar
     "Content-Length":str(8 * 1024 * 1024 + 1), "Authorization":"Bearer " + admin})
 assert conn.getresponse().status == 413
 conn.close()
+call(files,method="POST",name="invalid",data=b"x",backend="bogus",status=400)
+call(files,method="POST",name="offline",data=b"x",backend="s3",server=replica,status=409)
 payload = b"\x00\xffHello Studio\n"
 filename = "Laporan + café.pdf"
 obj = call(files, method="POST", data=payload, name=filename, status=201)
@@ -77,10 +87,30 @@ if s3:
     call(files+item, server=replica, status=503)
     call(files+item, server=replica, method="DELETE", status=503)
     assert call(files+item) == payload
-    local = call(files, method="POST", name="local", data=payload, server=replica, status=201)
+    assert call(check,method="POST")["ms"] >= 0
+    local = call(files, method="POST", name="local", data=payload, backend="local", status=201)
     local_path = files + "/" + local["id"]
     assert call(local_path) == payload
-    call(local_path, method="DELETE")
+    move = local_path+"/migrate"
+    confirm = {"confirm":local["id"]}
+    call(move,app,"POST",confirm,status=401)
+    call(move,method="POST",data={"confirm":"wrong"},status=400)
+    call(move,method="POST",data=confirm,server=replica,status=409)
+    disk = root / local["id"]
+    disk.write_bytes(b"!" * len(payload))
+    call(move,method="POST",data=confirm,status=409)
+    assert disk.exists()
+    disk.write_bytes(payload)
+    call(local_path,method="PATCH",data={"restricted":True})
+    stats = call(base)["providers"]
+    assert stats["local"]["size"] == stats["cloud"]["size"] == len(payload)
+    assert not call(move,method="POST",data=confirm)["local_retained"]
+    assert not disk.exists() and call(local_path) == payload
+    assert call(base)["files"][0]["restricted"]
+    assert call(base)["providers"]["cloud"]["count"] == 2
+    call(move,method="POST",data=confirm,status=409)
+    call(local_path,method="DELETE")
+    print("Provider check, selection, usage, integrity guard and migration passed")
     print("Mixed S3/local reads and unavailable target protection passed")
 else:
     assert call(files+item, server=replica) == payload
@@ -93,6 +123,7 @@ assert call(api, app)["files"] == []
 call(api+item, app, status=404)
 assert call(files+item) == payload
 call(bucket, method="PATCH", data={"access":"upload"})
+call(api,app,"POST",b"file",403,"bypass.txt",backend="local")
 second = call(api, app, "POST", b"file", 201, "app.txt")
 assert len(call(api, app)["files"]) == 1
 assert len(call(base+"?bucket=reports&q=laporan")["files"]) == 1

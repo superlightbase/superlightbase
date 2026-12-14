@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.5.1
+## Core Go 0.5.2
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -42,6 +42,14 @@ Metadata tersimpan di skema PostgreSQL `slb_storage`. Isi file berada di `data/c
 
 Untuk mencadangkan, hentikan semua proses Core, simpan database dan direktori file sebagai satu set, lalu jalankan kembali Core. Gangguan saat penulisan atau penghapusan dapat menyisakan file tanpa metadata. Jika menggunakan S3, cadangkan juga objek dari bucket fisik. Pencadangan otomatis belum tersedia.
 
+#### Storage Provider Manager
+
+Di [Studio dengan S3](http://127.0.0.1:8091/#storage), buka Storage dengan token admin. Panel menampilkan jumlah file dan ukuran dari seluruh katalog per tujuan, serta ruang tersedia dan kapasitas volume lokal. Penggunaan S3 dihitung dari metadata Core dan tidak mencakup objek lain, versi terdahulu atau kuota akun. Gunakan **Segarkan** untuk memuat ulang statistik. **Uji koneksi** menjalankan HeadBucket dan menampilkan latensi serta waktu pengecekan. Operasi itu memerlukan izin bucket (s3:ListBucket di AWS). Hak tulis dan hapus perlu diuji terpisah.
+
+- Pilih **Unggah file → Tujuan unggahan** untuk memilih lokal atau S3 dalam sesi yang sama. Pilihan ini berlaku untuk unggahan admin. Klien aplikasi tetap mengikuti mode proses. Port 8090 tetap khusus lokal.
+- Pilih nama file lokal lalu **Pindahkan ke S3**. Konfirmasikan nama dan bucket fisik. Simpan perubahan izin sebelum memindahkan file. Core memeriksa SHA-256 lokal, menulis objek dengan ID yang sama, mengunduh dan memverifikasi salinan, lalu memperbarui target di PostgreSQL sebelum menghapus sumber. Jika pembersihan gagal, Studio melaporkan salinan lokal yang masih tersisa. Simpan cadangan terpisah sebelum migrasi. Gunakan hanya data uji pada emulator.
+- API khusus admin mendukung header `X-Storage-Backend: local` atau `s3` saat unggah, POST `/studio/admin/storage/providers/check` dan POST `/studio/admin/storage/{bucket}/files/{id}/migrate` dengan JSON `{"confirm":"<id>"}`. Migrasi berlaku per file dari lokal ke satu target S3 yang dikonfigurasi di server.
+
 #### S3 dan AWS Emulator
 
 Mode standar tetap lokal. Untuk menguji AWS Emulator di Raspberry Pi dari Mac, pastikan SSH dengan kunci dan host terverifikasi tersedia. Jalankan dari root proyek.
@@ -51,7 +59,7 @@ python3 scripts/studio-emulator.py --test
 python3 scripts/studio-emulator.py
 ```
 
-Opsi `--test` memakai PostgreSQL sementara dan bucket acak yang dihapus setelah kosong. Tanpa opsi tersebut, skrip membuka [Studio S3](http://127.0.0.1:8091/#storage) pada port 8091 dengan database proyek yang sama. Perubahan izin dan metadata berlaku juga di port 8090. Gunakan `./bin/slb admin-token` di terminal lain. Ctrl+C menutup proses dan tunnel. Jalankan ulang skrip setelah emulator dimulai ulang.
+Opsi `--test` memakai tunnel lokal 19298, PostgreSQL sementara dan bucket acak yang dihapus setelah kosong. Tanpa opsi tersebut, skrip membuka [Studio S3](http://127.0.0.1:8091/#storage) pada port 8091 dengan database proyek yang sama. Perubahan izin dan metadata berlaku juga di port 8090. Gunakan `./bin/slb admin-token` di terminal lain. Ctrl+C menutup proses dan tunnel. Jalankan ulang skrip setelah emulator dimulai ulang.
 
 Skrip menggunakan SSH ke `pi@192.0.2.10` (ubah dengan `--host`), tunnel localhost 19297 ke port 9297, profil emulator di `~/.aws/emulator/9297` pada Pi dan AWS CLI di Pi. Kredensial emulator diteruskan dalam lingkungan proses Core dan CA disimpan sementara. Bucket privat `superlightbase-dev` dibuat bila diperlukan. Gunakan data uji saja. Jangan mengandalkan emulator untuk menyimpan file penting setelah kontainer berhenti.
 
@@ -61,7 +69,9 @@ Untuk endpoint lain, siapkan satu bucket privat khusus (3–63 huruf kecil, angk
 - `SLB_S3_ACCESS_KEY_ID`, `SLB_S3_SECRET_ACCESS_KEY`, dan bila perlu `SLB_S3_SESSION_TOKEN`. Gunakan pengelola rahasia. Jangan simpan kunci dalam kode, Studio atau Git.
 - `SLB_S3_CA_FILE` opsional untuk CA privat. Jika disetel, hanya CA di file ini yang dipercaya untuk S3.
 
-Bucket Studio adalah pengelompokan logis di PostgreSQL. Semua objek S3 memakai ID acak di satu bucket fisik. Unggahan baru mengikuti mode proses. File lokal lama tetap lokal. Identitas tujuan S3 mencakup endpoint beserta port, region dan bucket. Pertahankan ketiganya untuk mengakses file lama. Kegagalan akses S3 menghasilkan HTTP 503 tanpa pengalihan ke disk. Status /health hanya memeriksa PostgreSQL. File S3 memakai ruang sementara pada host selama transfer dan diverifikasi dengan SHA-256 saat diunduh. Transaksi PostgreSQL dan operasi objek terpisah sehingga gangguan bisa menyisakan objek atau metadata yang perlu direkonsiliasi.
+Pilih satu profil server dengan `SLB_S3_PROVIDER`. Profil bawaan `compatible` memakai endpoint dan region eksplisit. Untuk `minio`, tentukan endpoint HTTPS, dengan region awal us-east-1. Untuk `aws`, isi region agar Core membentuk endpoint regional Amazon S3 standar. Untuk `r2`, isi `SLB_R2_ACCOUNT_ID` dengan 32 digit heksadesimal huruf kecil agar Core membentuk endpoint Cloudflare R2 dan memakai region auto. Profil aws dan r2 mengabaikan endpoint manual. Profil ini diuji pada tingkat konfigurasi. Pengujian transfer dilakukan dengan AWS Emulator.
+
+Bucket Studio adalah pengelompokan logis di PostgreSQL. Semua objek S3 memakai ID acak di satu bucket fisik. Secara default, unggahan baru mengikuti mode proses. File lokal lama tetap lokal. Identitas tujuan S3 mencakup endpoint beserta port, region dan bucket. Pertahankan ketiganya untuk mengakses file lama. Kegagalan akses S3 menghasilkan HTTP 503 tanpa pengalihan ke disk. Status /health hanya memeriksa PostgreSQL. File S3 memakai ruang sementara pada host selama transfer dan diverifikasi dengan SHA-256 saat diunduh. Transaksi PostgreSQL dan operasi objek terpisah sehingga gangguan bisa menyisakan objek atau metadata yang perlu direkonsiliasi.
 
 ### Log Explorer
 

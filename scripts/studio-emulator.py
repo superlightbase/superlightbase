@@ -45,8 +45,9 @@ def stop(*unused):
     raise KeyboardInterrupt
 
 def main():
+    port = 19298 if args.test else 19297
     with tempfile.TemporaryDirectory() as folder:
-        tunnel = subprocess.Popen(ssh+["-L","127.0.0.1:19297:127.0.0.1:9297","--",
+        tunnel = subprocess.Popen(ssh+["-L",f"127.0.0.1:{port}:127.0.0.1:9297","--",
             args.host,"python3 -c "+shlex.quote(REMOTE)],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         try:
             line = tunnel.stdout.readline()
@@ -55,7 +56,7 @@ def main():
             key,secret,token,region,cert = json.loads(line)
             ca = Path(folder)/"ca.pem"
             ca.write_text(cert)
-            env = dict(os.environ, SLB_STORAGE_BACKEND="s3", SLB_S3_ENDPOINT="https://127.0.0.1:19297",
+            env = dict(os.environ, SLB_STORAGE_BACKEND="s3", SLB_S3_PROVIDER="emulator", SLB_S3_ENDPOINT=f"https://127.0.0.1:{port}",
                 SLB_S3_BUCKET=bucket, SLB_S3_ACCESS_KEY_ID=key, SLB_S3_SECRET_ACCESS_KEY=secret,
                 SLB_S3_SESSION_TOKEN=token,SLB_S3_REGION=region,SLB_S3_CA_FILE=str(ca),
                 SLB_PORT="8091",SLB_TEST_S3="1" if args.test else "0")

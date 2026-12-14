@@ -22,8 +22,8 @@ import (
 )
 
 type remote struct {
-	client         *s3.Client
-	bucket, target string
+	client                   *s3.Client
+	bucket, target, provider string
 }
 
 var unavailable = errors.New("storage target unavailable")
@@ -37,8 +37,37 @@ func configure() (*remote, error) {
 		return nil, errors.New("SLB_STORAGE_BACKEND harus local atau s3")
 	}
 	endpoint := strings.TrimSuffix(os.Getenv("SLB_S3_ENDPOINT"), "/")
-	u, err := url.Parse(endpoint)
+
 	bucket, region := os.Getenv("SLB_S3_BUCKET"), os.Getenv("SLB_S3_REGION")
+	provider := os.Getenv("SLB_S3_PROVIDER")
+	switch provider {
+	case "", "compatible":
+		provider = "S3"
+	case "emulator":
+		provider = "AWS Emulator"
+	case "aws":
+		provider = "Amazon S3"
+		if !regexp.MustCompile("^[a-z0-9-]+$").MatchString(region) {
+			return nil, errors.New("region AWS tidak valid")
+		}
+		endpoint = "https://s3." + region + ".amazonaws.com"
+	case "r2":
+		provider = "Cloudflare R2"
+		account := os.Getenv("SLB_R2_ACCOUNT_ID")
+		if !regexp.MustCompile("^[a-f0-9]{32}$").MatchString(account) {
+			return nil, errors.New("SLB_R2_ACCOUNT_ID tidak valid")
+		}
+		region = "auto"
+		endpoint = "https://" + account + ".r2.cloudflarestorage.com"
+	case "minio":
+		provider = "MinIO"
+		if region == "" {
+			region = "us-east-1"
+		}
+	default:
+		return nil, errors.New("SLB_S3_PROVIDER tidak valid")
+	}
+	u, err := url.Parse(endpoint)
 	key, secret := os.Getenv("SLB_S3_ACCESS_KEY_ID"), os.Getenv("SLB_S3_SECRET_ACCESS_KEY")
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery ||
 		!regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$").MatchString(bucket) || region == "" || key == "" || secret == "" {
@@ -61,7 +90,7 @@ func configure() (*remote, error) {
 		HTTPClient:       &http.Client{Transport: transport, Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		RetryMaxAttempts: 1, RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 	})
-	return &remote{client, bucket, fmt.Sprintf("s3:%x", sha256.Sum256([]byte(endpoint+"\n"+region+"\n"+bucket)))}, nil
+	return &remote{client, bucket, fmt.Sprintf("s3:%x", sha256.Sum256([]byte(endpoint+"\n"+region+"\n"+bucket))), provider}, nil
 }
 
 func objectKey(id string) *string { return aws.String("superlightbase/v1/" + id) }

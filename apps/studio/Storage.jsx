@@ -24,6 +24,7 @@ const access = {
   upload: t("Baca dan unggah", "Read and upload"),
 };
 const labels = {
+  move: t("Pindahkan ke S3", "Move to S3"),
   create: t("Buat bucket", "Create bucket"),
   settings: t("Izin bucket", "Bucket access"),
   upload: t("Unggah file", "Upload file"),
@@ -62,6 +63,29 @@ export default function Storage({
   notify,
 }) {
   const { buckets, files, offset, query, more, max_size } = manager;
+  const stats = manager.providers;
+  const [destination, setDestination] = useState(manager.backend);
+  const [testing, setTesting] = useState(false);
+  const [connection, setConnection] = useState("");
+  function testConnection() {
+    perform(async (valid) => {
+      setTesting(true);
+      setConnection("");
+      try {
+        const { data } = await api("storage/providers/check", "POST");
+        if (valid())
+          setConnection(
+            t("Bucket terjangkau", "Bucket reachable") +
+              " · " +
+              data.ms +
+              " ms · " +
+              new Date().toLocaleTimeString(english ? "en-GB" : "id-ID"),
+          );
+      } finally {
+        if (valid()) setTesting(false);
+      }
+    });
+  }
   const bucket = buckets.find((b) => b.name === manager.bucket);
   const [mode, dialog] = useState(""),
     [file, pick] = useState(null),
@@ -110,7 +134,12 @@ export default function Storage({
     const name = e.currentTarget.elements.bucketName?.value;
     perform(async (valid) => {
       let next = bucket?.name;
+      let retained = false;
       switch (mode) {
+        case "move":
+          retained = (await api(obj + "/migrate", "POST", { confirm: file.id }))
+            .data.local_retained;
+          break;
         case "create":
           await api("storage", "POST", { name, access: permission });
           next = name;
@@ -123,7 +152,14 @@ export default function Storage({
           next = "";
           break;
         case "upload":
-          await api(path + "/files", "POST", file, undefined, privateFile);
+          await api(
+            path + "/files",
+            "POST",
+            file,
+            undefined,
+            privateFile,
+            destination,
+          );
           break;
         case "file":
           await api(obj, "PATCH", { restricted: privateFile });
@@ -139,11 +175,21 @@ export default function Storage({
       pick(null);
       filter("");
       notify(
-        mode === "upload"
-          ? t("File berhasil diunggah.", "File uploaded.")
-          : deleting
-            ? t("Penghapusan selesai.", "Deleted.")
-            : t("Perubahan disimpan.", "Changes saved."),
+        mode === "move"
+          ? retained
+            ? t(
+                "File dipindahkan, tetapi salinan lokal masih tersisa.",
+                "Moved, but a local copy remains.",
+              )
+            : t(
+                "File dipindahkan dan diverifikasi di S3.",
+                "File moved and verified in S3.",
+              )
+          : mode === "upload"
+            ? t("File berhasil diunggah.", "File uploaded.")
+            : deleting
+              ? t("Penghapusan selesai.", "Deleted.")
+              : t("Perubahan disimpan.", "Changes saved."),
       );
       await list(valid, "", 0, undefined, next);
     });
@@ -152,12 +198,7 @@ export default function Storage({
     <div className="storage">
       <section className="card">
         <header>
-          <h2>
-            {manager.backend === "s3" ? <Cloud /> : <HardDrive />}
-            {manager.backend === "s3"
-              ? t("Unggahan ke S3", "Uploads to S3")
-              : t("Penyimpanan lokal", "Local storage")}
-          </h2>
+          <h2>{t("Penyimpanan", "Storage")}</h2>
           {controls}
           <button
             className="primary"
@@ -168,6 +209,66 @@ export default function Storage({
             {labels.create}
           </button>
         </header>
+        <div className="provider-grid">
+          <section>
+            <strong>
+              <HardDrive />
+              {t("Lokal", "Local")}
+            </strong>
+            <b>
+              {bytes(stats.local.size)} · {stats.local.count} file
+            </b>
+            {stats.capacity > 0 && (
+              <small>
+                {t("Disk tersedia", "Disk free")} · {bytes(stats.free)}{" "}
+                {t("dari", "of")} {bytes(stats.capacity)}
+              </small>
+            )}
+          </section>
+          <section>
+            <strong>
+              <Cloud />
+              {stats.provider || "S3"}
+            </strong>
+            {stats.provider ? (
+              <>
+                <b>
+                  {bytes(stats.cloud.size)} · {stats.cloud.count} file
+                </b>
+                <small>{stats.bucket}</small>
+                {connection && <small role="status">{connection}</small>}
+              </>
+            ) : (
+              <small>
+                {t(
+                  "Belum dikonfigurasi di server ini.",
+                  "Not configured on this server.",
+                )}
+              </small>
+            )}
+          </section>
+          {stats.provider && (
+            <button
+              className="outline"
+              disabled={busy}
+              onClick={testConnection}
+            >
+              {testing
+                ? t("Menguji…", "Testing…")
+                : t("Uji koneksi", "Test connection")}
+            </button>
+          )}
+        </div>
+        {stats.other.count > 0 && (
+          <p>
+            {stats.other.count}{" "}
+            {t(
+              "file pada tujuan S3 yang tidak aktif",
+              "files on inactive S3 targets",
+            )}{" "}
+            · {bytes(stats.other.size)}
+          </p>
+        )}
         {notice && <p role="status">{notice}</p>}
         {!mode && error && <p role="alert">{error}</p>}
         <div className="store-layout">
@@ -296,7 +397,7 @@ export default function Storage({
                       <b>{f.name}</b>
                       <small>
                         {f.backend === "s3"
-                          ? manager.backend === "s3"
+                          ? f.available
                             ? "S3"
                             : t("S3 nonaktif", "S3 disabled")
                           : t("Lokal", "Local")}{" "}
@@ -325,9 +426,7 @@ export default function Storage({
                     <ChevronRight />
                   </button>
                   <button
-                    disabled={
-                      busy || (f.backend === "s3" && manager.backend !== "s3")
-                    }
+                    disabled={busy || !f.available}
                     title={t("Unduh", "Download")}
                     aria-label={t("Unduh ", "Download ") + f.name}
                     onClick={() => download(f)}
@@ -336,9 +435,7 @@ export default function Storage({
                   </button>
                   <button
                     className="remove"
-                    disabled={
-                      busy || (f.backend === "s3" && manager.backend !== "s3")
-                    }
+                    disabled={busy || !f.available}
                     title={t("Hapus", "Delete")}
                     aria-label={t("Hapus ", "Delete ") + f.name}
                     onClick={() => open("remove", f)}
@@ -439,8 +536,34 @@ export default function Storage({
                 )}
               </>
             )}
+            {mode === "move" && (
+              <p>
+                {t(
+                  "Setelah SHA-256 diverifikasi, salinan lokal akan dihapus. ID dan izin tetap sama. Pastikan tujuan ini sesuai untuk file Anda.",
+                  "The local copy will be removed after SHA-256 verification. ID and permissions stay unchanged. Confirm this destination is suitable for your file.",
+                )}{" "}
+                <b>
+                  {stats.provider} · {stats.bucket}
+                </b>
+              </p>
+            )}
             {mode === "upload" && (
               <>
+                <label>
+                  {t("Tujuan unggahan", "Upload to")}
+                  <select
+                    value={destination}
+                    disabled={busy}
+                    onChange={(e) => setDestination(e.target.value)}
+                  >
+                    <option value="local">{t("Lokal", "Local")}</option>
+                    {stats.provider && (
+                      <option value="s3">
+                        {stats.provider} · {stats.bucket}
+                      </option>
+                    )}
+                  </select>
+                </label>
                 <label>
                   {t("Pilih file", "Choose file")}
                   <input
@@ -470,6 +593,17 @@ export default function Storage({
                 <code>{file.id}</code>
                 <p>SHA-256</p>
                 <code>{file.sha256}</code>
+                {stats.provider && file.backend === "local" && (
+                  <button
+                    className="outline"
+                    type="button"
+                    disabled={busy || privateFile !== file.restricted}
+                    onClick={() => open("move", file)}
+                  >
+                    <Cloud />
+                    {labels.move}
+                  </button>
+                )}
               </div>
             )}
             {(mode === "upload" || mode === "file") && (
@@ -517,7 +651,7 @@ export default function Storage({
                   ? t("Memproses…", "Working…")
                   : deleting
                     ? t("Hapus permanen", "Delete permanently")
-                    : mode === "upload" || mode === "create"
+                    : mode === "upload" || mode === "create" || mode === "move"
                       ? labels[mode]
                       : t("Simpan", "Save")}
               </button>
