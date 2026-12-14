@@ -38,3 +38,7 @@ Read deploy/README.md before deployment. Use scripts/build-core.sh and scripts/p
 - For a separate ARM64 host use a temporary directory, verified matching binary, isolated socket and generated test records. Avoid touching existing services. Distinguish simulated tests from live integration results.
 
 For a Python receiver, adapt [verify_delivery.py](../scripts/verify_delivery.py). Pass raw bytes, X-SLB-Timestamp, X-SLB-Signature and the server-side secret. Catch ValueError before invoking business logic. The helper checks a five-minute timestamp window. It does not store delivery IDs. Enforce idempotency in the receiver's durable transaction.
+
+## Performance (0.9.6+)
+
+Use Studio Metrics over loopback or the existing SSH tunnel. Local /metrics reports api.p95_ms over up to 512 completed REST, Auth, Storage and Agent requests, plus cumulative 4xx and 5xx counts. Compare deltas of db_wait_ms and db_wait_count within one process lifetime. Local /studio/live samples rps, cpu_pct (100 per core) and heap bytes every two seconds for 15 minutes. Docker defaults to 6 pooled connections and standalone Core to 10. SLB_MAX_CONNECTIONS accepts 1–100. Run benchmarks/load only against a disposable project with synthetic accounts.

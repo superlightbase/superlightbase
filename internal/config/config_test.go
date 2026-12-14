@@ -7,6 +7,7 @@ import (
 )
 
 func TestInitAndOverrides(t *testing.T) {
+	t.Setenv("SLB_MAX_CONNECTIONS", "")
 	t.Setenv("SLB_API_KEY", "")
 	path := filepath.Join(t.TempDir(), "slb.json")
 	t.Setenv("SLB_DATABASE_URL", "postgresql://localhost/example")
@@ -23,6 +24,16 @@ func TestInitAndOverrides(t *testing.T) {
 	}
 	if cfg.DatabaseURL != os.Getenv("SLB_DATABASE_URL") || cfg.Port != 8101 || cfg.MaxConnections != 10 {
 		t.Fatal("invalid overrides")
+	}
+	for _, v := range []string{"0", "101", "abc"} {
+		t.Setenv("SLB_MAX_CONNECTIONS", v)
+		if _, err := Load(path); err == nil {
+			t.Fatal("accepted", v)
+		}
+	}
+	t.Setenv("SLB_MAX_CONNECTIONS", "6")
+	if cfg, err := Load(path); err != nil || cfg.MaxConnections != 6 {
+		t.Fatal("pool override", err)
 	}
 	t.Setenv("SLB_PORT", "0")
 	if _, err := Load(path); err == nil {

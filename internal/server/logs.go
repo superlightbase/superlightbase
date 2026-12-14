@@ -25,6 +25,7 @@ type requestEntry struct {
 // The ring is local to a single Core process. Never retain requests, raw URLs,
 // headers, bodies, path parameters, or database error messages.
 type requestLog struct {
+	api        performance
 	mu         sync.Mutex
 	entries    [logCapacity]requestEntry
 	next, size int
@@ -74,6 +75,10 @@ func (l *requestLog) observe(next http.Handler) http.Handler {
 		status := response.Status()
 		if status == 0 {
 			status = http.StatusOK
+		}
+		path := r.URL.Path
+		if strings.HasPrefix(path, "/rest/v1/") || strings.HasPrefix(path, "/auth/v1/") || strings.HasPrefix(path, "/storage/v1/") || strings.HasPrefix(path, "/agent/v1/") {
+			l.api.observe(status, time.Since(start).Microseconds())
 		}
 		pattern := chi.RouteContext(r.Context()).RoutePattern()
 		// Successful background probes and log polling should not evict API traffic.

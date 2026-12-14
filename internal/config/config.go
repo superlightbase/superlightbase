@@ -82,6 +82,9 @@ func Load(path string) (Config, error) {
 	if cfg.Port < 1 || cfg.Port > 65535 {
 		return cfg, errors.New("port harus 1–65535")
 	}
+	if raw := os.Getenv("SLB_MAX_CONNECTIONS"); raw != "" {
+		cfg.MaxConnections, _ = strconv.Atoi(raw)
+	}
 	if cfg.MaxConnections < 1 || cfg.MaxConnections > 100 {
 		return cfg, errors.New("max_connections harus 1–100")
 	}

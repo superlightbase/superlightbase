@@ -182,16 +182,13 @@ func execute(ctx context.Context, tx *sql.Tx, method, table, function string, q 
 
 // Both REST and Realtime must bind the same transaction-local role and user.
 func applyIdentity(ctx context.Context, tx *sql.Tx, userID string) error {
-	role := "SET LOCAL ROLE slb_api_user"
+	role := "slb_api_user"
 	if userID != "" {
-		role = "SET LOCAL ROLE slb_authenticated"
+		role = "slb_authenticated"
 	}
-	if _, err := tx.ExecContext(ctx, role); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
-		return err
-	}
-	_, err := tx.ExecContext(ctx, "SELECT set_config('slb.user_id',$1,true)", userID)
+	// Bind the session context in one round trip, scoped to this transaction.
+	_, err := tx.ExecContext(ctx, `SELECT pg_catalog.set_config('role',$1,true),
+ pg_catalog.set_config('search_path','pg_catalog',true),
+ pg_catalog.set_config('slb.user_id',$2,true)`, role, userID)
 	return err
 }

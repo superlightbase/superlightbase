@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"runtime/metrics"
 	"sync"
 	"time"
 
@@ -23,24 +22,50 @@ import (
 var studioFS embed.FS
 
 type sample struct {
-	Time  int64  `json:"time"`
-	Bytes uint64 `json:"bytes"`
+	CPU   float64 `json:"cpu_pct"`
+	RPS   float64 `json:"rps"`
+	Time  int64   `json:"time"`
+	Bytes uint64  `json:"bytes"`
 }
 type monitor struct {
 	sync.Mutex
-	history []sample
-	start   time.Time
+	history    [451]sample
+	next, size int
+	api        *performance
+	lastCPU    float64
+	lastTime   time.Time
+	lastTotal  uint64
+	start      time.Time
 }
 
 func (m *monitor) record() {
-	values := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
-	metrics.Read(values)
+	now := time.Now()
+	cpu := cpuSeconds()
+	m.api.mu.Lock()
+	total := m.api.total
+	m.api.mu.Unlock()
+	point := sample{Time: now.UnixMilli(), Bytes: heapBytes()}
 	m.Lock()
 	defer m.Unlock()
-	if len(m.history) >= 451 {
-		m.history = m.history[1:]
+	if !m.lastTime.IsZero() {
+		seconds := now.Sub(m.lastTime).Seconds()
+		point.CPU = rate((cpu-m.lastCPU)*100, seconds)
+		point.RPS = rate(float64(total-m.lastTotal), seconds)
 	}
-	m.history = append(m.history, sample{time.Now().UnixMilli(), values[0].Value.Uint64()})
+	m.lastTime, m.lastCPU, m.lastTotal = now, cpu, total
+	m.history[m.next] = point
+	m.next = (m.next + 1) % len(m.history)
+	m.size = min(m.size+1, len(m.history))
+}
+
+func (m *monitor) samples() []sample {
+	m.Lock()
+	defer m.Unlock()
+	points := make([]sample, m.size)
+	start := (m.next + len(m.history) - m.size) % len(m.history)
+	n := copy(points, m.history[start:])
+	copy(points[n:], m.history[:m.next])
+	return points
 }
 
 func (m *monitor) run(ctx context.Context) {
@@ -80,9 +105,7 @@ func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Servi
 		r.Get("/", files.ServeHTTP)
 		r.Get("/assets/*", files.ServeHTTP)
 		r.Get("/studio/live", func(w http.ResponseWriter, r *http.Request) {
-			m.Lock()
-			points := append([]sample(nil), m.history...)
-			m.Unlock()
+			points := m.samples()
 			respond(w, 200, map[string]any{"history": points, "uptime": int(time.Since(m.start).Seconds())})
 		})
 		r.Get("/studio/overview", func(w http.ResponseWriter, r *http.Request) {

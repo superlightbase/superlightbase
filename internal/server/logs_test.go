@@ -28,6 +28,9 @@ func TestRequestLogPrivacy(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer private-key")
 		router.ServeHTTP(httptest.NewRecorder(), req)
 	}
+	if s := log.api.snapshot(); s.Total != 2 || s.Denied != 2 || s.Errors != 0 {
+		t.Fatalf("%+v", s)
+	}
 	entries, _ := log.snapshot(0)
 	raw, _ := json.Marshal(entries)
 	if strings.Contains(string(raw), "private") || len(entries) != 3 || entries[0].Status != 503 || entries[1].Route != "(unmatched)" || entries[2].Route != "/rest/v1/{table}" || entries[2].Status != 409 {

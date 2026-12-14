@@ -919,3 +919,60 @@ th.row-tools {
 .details [role="status"] {
   color: var(--green);
 }
+.performanceChart header {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.performanceChart header h2 {
+  margin-right: auto;
+}
+.performanceChart select {
+  min-height: 44px;
+}
+.performanceChart .select svg {
+  top: 14px;
+}
+.performanceChart .plot {
+  margin-left: 88px;
+}
+.perfPanels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.perfPanels .service {
+  flex-wrap: wrap;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.perfPanels h2 {
+  overflow-wrap: anywhere;
+}
+.performanceNote {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .perfPanels {
+    grid-template-columns: 1fr;
+  }
+  .performanceChart h2 {
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .performanceChart header {
+    justify-content: flex-start;
+  }
+  .performanceChart .plot {
+    margin-left: 76px;
+  }
+  .performanceChart .select {
+    max-width: 100%;
+  }
+  .performanceChart select {
+    max-width: 100%;
+  }
+}

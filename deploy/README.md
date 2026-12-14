@@ -1,4 +1,4 @@
-# Superlightbase 0.9.5 di Docker
+# Superlightbase 0.9.6 di Docker
 
 Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
 
@@ -54,3 +54,9 @@ docker compose exec -T core grep -E 'VmRSS|VmHWM' /proc/1/status
 Ketiga layanan menggunakan `restart: unless-stopped` saat proses berhenti. Status unhealthy sendiri tidak memicu restart. Untuk memperbarui instalasi, buat dan verifikasi backup, pertahankan `.env`, `deploy/secrets` dan volume, lalu jalankan ulang `sh deploy/up.sh` dari rilis baru di lokasi yang sama. Validasi dengan verify.py dan tinjau log. Storage memakai backend lokal. Integrasi S3, OAuth, SMTP dan webhook tidak diaktifkan otomatis.
 
 Jalankan pengukuran dari klien dengan terowongan SSH aktif. Gunakan `python3 deploy/benchmark.py 192.0.2.10 --ca pi-ca.crt --workers 4 --requests 500`. Klien memanaskan 10 permintaan, lalu mengukur HTTPS GET /health dengan koneksi persisten. Waktu mencakup jaringan, TLS, Caddy dan ping PostgreSQL. CPU adalah perubahan waktu CPU proses Core dibagi durasi pengujian, dengan 100% setara satu inti. Heap Go berbeda dari RSS proses dan penggunaan RAM seluruh stack. Angka hanya berlaku untuk beban pemeriksaan kesehatan.
+
+## Pemantauan 0.9.6
+
+Docker membatasi pool Core ke 6 koneksi. Atur SLB_MAX_CONNECTIONS di .env (1–100) dan jalankan kembali sh deploy/up.sh untuk menyesuaikannya. Sisakan kapasitas PostgreSQL untuk proses lain. Core di luar Compose tetap memakai 10 secara bawaan. Koneksi menganggur dapat ditutup setelah satu menit.
+
+Buka Metrik melalui Studio lokal atau terowongan SSH. Bandingkan laju permintaan, P95 dan waktu tunggu pool saat beban berubah. CPU 100% berarti satu inti. Heap Go hanya mencakup objek di heap Core. Penghitung kumulatif dan riwayat 15 menit direset saat proses dimulai ulang.

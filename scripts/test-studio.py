@@ -23,7 +23,11 @@ assert tables["notes"]["rls"] and not tables["notes"]["app"]
 assert tables["products"]["app"] and tables["products"]["columns"][0]["generated"]
 assert [c["name"] for c in tables["inventory"]["columns"] if c["primary"]] == ["store", "product"]
 assert [c["name"] for c in tables["products"]["columns"] if c["nullable"]] == ["category_id"]
-assert json.load(urlopen(base + "/studio/live", timeout=5))["history"][-1]["bytes"] > 0
+point = json.load(urlopen(base + "/studio/live", timeout=5))["history"][-1]
+assert point["bytes"] > 0 and point["cpu_pct"] >= 0 and point["rps"] >= 0
+metrics = json.load(urlopen(base + "/metrics", timeout=5))
+assert 0 <= metrics["api"]["samples"] <= 512 and metrics["api"]["p95_ms"] >= 0
+assert all(metrics[k] >= 0 for k in ("db_idle", "db_wait_count", "db_wait_ms"))
 try:
     urlopen(Request(base + "/studio/overview", headers={"Host": "other.invalid"}), timeout=5)
 except HTTPError as error:

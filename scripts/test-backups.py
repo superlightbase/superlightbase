@@ -58,8 +58,13 @@ payload = b"Superlightbase backup test fixture"
 files = "storage/backupsample/files"
 obj = call(files,"POST",payload,201)
 aid = run("create",remote=s3)["id"]
-item = call()["items"][0]
-assert item["id"] == aid and item["size"]>0 and item["s3"] == s3
+# Archives created within the same second sort by their random suffix.
+def archive_info():
+    return next(item for item in call()["items"] if item["id"] == aid)
+
+
+item = archive_info()
+assert item["id"] == aid and item["size"]>0 and item["s3"] == s3, (aid, item, s3)
 call("backups","POST",{"action":"restore","id":aid},400)
 run("verify",aid)
 call(files+"/"+obj["id"],"DELETE")
@@ -67,7 +72,7 @@ archive = root/(aid+".age")
 data = archive.read_bytes()
 if s3:
     archive.unlink()
-    assert not call()["items"][0]["local"]
+    assert not archive_info()["local"]
 db = run("restore",aid,remote=s3)["database"]
 assert db.startswith("slb_restore_")
 assert (root/db/obj["id"]).read_bytes() == payload

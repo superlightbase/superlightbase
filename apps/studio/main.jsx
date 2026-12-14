@@ -448,25 +448,89 @@ function App() {
                 <>
                   <Cards
                     items={[
-                      [Activity, "CPU", m.cpu_seconds_total?.toFixed(3), "s"],
-                      [Layers, "Goroutine", m.goroutines],
+                      [
+                        Activity,
+                        t("Permintaan API", "API requests"),
+                        l.history.at(-1)?.rps ?? 0,
+                        "req/s",
+                      ],
+                      [
+                        Clock3,
+                        t("Latensi P95", "P95 latency"),
+                        m.api.samples ? m.api.p95_ms.toFixed(1) : "—",
+                        "ms",
+                      ],
+                      [Layers, "CPU Core", l.history.at(-1)?.cpu_pct ?? 0, "%"],
                       [
                         Network,
                         t("Koneksi sibuk", "Busy connections"),
                         m.db_in_use,
+                        "/ " + m.db_max,
                       ],
-                      [HardDrive, "Heap", ...bytes(m.heap_bytes).split(" ")],
                     ]}
                   />
-                  <Chart history={l.history} />
-                  <Details
-                    title="PostgreSQL"
-                    items={[
-                      [t("Versi", "Version"), info.postgres],
-                      [t("Koneksi terbuka", "Open connections"), m.db_open],
-                      [t("Batas koneksi", "Connection limit"), m.db_max],
-                    ]}
-                  />
+                  <Chart performance history={l.history} />
+                  <div className="perfPanels">
+                    <Details
+                      title="HTTP API"
+                      items={[
+                        [
+                          t("Total permintaan", "Total requests"),
+                          m.api.requests,
+                        ],
+                        [
+                          t("Sampel P95", "P95 samples"),
+                          m.api.samples + " / 512",
+                        ],
+                        ["HTTP 4xx", m.api.client_errors],
+                        ["HTTP 5xx", m.api.server_errors],
+                      ]}
+                    />
+                    <Details
+                      title={"PostgreSQL " + info.postgres}
+                      items={[
+                        [t("Terbuka", "Open"), m.db_open + " / " + m.db_max],
+                        [t("Menganggur", "Idle"), m.db_idle],
+                        [
+                          t("Antrean kumulatif", "Total waits"),
+                          m.db_wait_count,
+                        ],
+                        [
+                          t("Rerata tunggu", "Average wait"),
+                          m.db_wait_count
+                            ? (m.db_wait_ms / m.db_wait_count).toFixed(2) +
+                              " ms"
+                            : "—",
+                        ],
+                      ]}
+                    />
+                    <Details
+                      title="Realtime"
+                      items={[
+                        [
+                          t("Langganan", "Subscriptions"),
+                          m.realtime.subscriptions + " / " + m.realtime.limit,
+                        ],
+                        [t("Pesan terkirim", "Events sent"), m.realtime.events],
+                        [
+                          t("Mode", "Mode"),
+                          m.realtime.listening ? "NOTIFY" : "Polling",
+                        ],
+                        [
+                          t("Sambung ulang", "Reconnects"),
+                          m.realtime.reconnects,
+                        ],
+                      ]}
+                    />
+                  </div>
+                  <p className="performanceNote">
+                    {t(
+                      "Grafik diperbarui setiap 2 detik. CPU 100% setara satu inti. P95 memakai hingga 512 permintaan terakhir ke REST, Auth, Storage dan API agen. Penghitung dimulai saat Core aktif.",
+                      "Chart updates every 2 seconds. CPU 100% equals one core. P95 uses up to 512 recent REST, Auth, Storage and agent API requests. Counters start with Core.",
+                    )}{" "}
+                    · {m.goroutines} goroutines · CPU{" "}
+                    {m.cpu_seconds_total.toFixed(2)} s
+                  </p>
                 </>
               )}
               {(page === "auth" ||

@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"runtime"
-	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -23,7 +22,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.9.5"
+const Version = "0.9.6"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -35,7 +34,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	db := stdlib.OpenDB(*pg)
 	db.SetMaxOpenConns(cfg.MaxConnections)
 	db.SetMaxIdleConns(cfg.MaxConnections)
-	db.SetConnMaxIdleTime(5 * time.Minute)
+	db.SetConnMaxIdleTime(time.Minute)
 	defer db.Close()
 	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", cfg.Port))
 	if err != nil {
@@ -89,7 +88,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 	router := chi.NewRouter()
 	logs := new(requestLog)
 	router.Use(logs.observe)
-	monitor := &monitor{start: time.Now()}
+	monitor := &monitor{start: time.Now(), api: &logs.api}
 	monitor.record()
 	go monitor.run(ctx)
 	go sessions.PruneAgentEvents(ctx)
@@ -109,14 +108,14 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 		respond(w, 200, map[string]string{"status": "ok", "database": "PostgreSQL", "version": Version})
 	})
 	router.Get("/metrics", func(w http.ResponseWriter, r *http.Request) {
-		var mem runtime.MemStats
-		runtime.ReadMemStats(&mem)
+
 		pool := db.Stats()
-		metrics := map[string]any{"heap_bytes": mem.HeapAlloc, "goroutines": runtime.NumGoroutine(), "db_open": pool.OpenConnections, "db_in_use": pool.InUse, "db_max": pool.MaxOpenConnections, "realtime": realtime.Stats()}
-		var usage syscall.Rusage
-		if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) == nil {
-			metrics["cpu_seconds_total"] = float64(usage.Utime.Nano()+usage.Stime.Nano()) / 1e9
-		}
+		metrics := map[string]any{"heap_bytes": heapBytes(), "goroutines": runtime.NumGoroutine(), "db_open": pool.OpenConnections, "db_in_use": pool.InUse, "db_max": pool.MaxOpenConnections, "realtime": realtime.Stats()}
+		metrics["cpu_seconds_total"] = cpuSeconds()
+		metrics["db_idle"] = pool.Idle
+		metrics["db_wait_count"] = pool.WaitCount
+		metrics["db_wait_ms"] = pool.WaitDuration.Milliseconds()
+		metrics["api"] = logs.api.snapshot()
 		respond(w, 200, metrics)
 	})
 	return router

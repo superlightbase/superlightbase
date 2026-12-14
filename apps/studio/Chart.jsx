@@ -2,16 +2,29 @@ import React, { useState } from "react";
 import { t, bytes } from "./common";
 import { ChevronDown } from "lucide-react";
 const clock = (time) => new Date(time).toTimeString().slice(0, 8);
-export default function Chart({ history }) {
+export default function Chart({ history, performance = false }) {
+  const [series, select] = useState(performance ? "rps" : "bytes");
+  const label = {
+    rps: t("Permintaan API", "API requests"),
+    cpu_pct: "CPU Core",
+    bytes: t("Heap Go", "Go heap"),
+  }[series];
+  const unit = { rps: "req/s", cpu_pct: "%", bytes: "MiB" }[series];
+  const format = (d) =>
+    series === "bytes"
+      ? bytes(d.bytes)
+      : (d[series] ?? 0).toFixed(2).replace(".", t(",", ".")) + " " + unit;
   const [minutes, range] = useState(1),
     [hover, set] = useState(null);
   const data = history.slice(-minutes * 30 - 1);
   const last = data.at(-1);
   if (!last) return null;
-  const values = data.map((d) => d.bytes / 1048576);
+  const values = data.map((d) =>
+    series === "bytes" ? d.bytes / 1048576 : (d[series] ?? 0),
+  );
   const step = Math.max(
     0.1,
-    Math.ceil((Math.max(...values) - Math.min(...values)) * 3.7) / 10,
+    Math.ceil((Math.max(...values) - Math.min(...values)) * 3) / 10,
   );
   const low = Math.max(
     0,
@@ -28,14 +41,40 @@ export default function Chart({ history }) {
       : Math.round(hover * (points.length - 1));
   const [x, y] = points[idx];
   return (
-    <section className="card chart">
+    <section
+      className={performance ? "card chart performanceChart" : "card chart"}
+    >
       <header>
-        <h2>{t("Memori Core", "Core memory")}</h2>
+        <h2>
+          {performance
+            ? t("Performa", "Performance")
+            : t("Memori Core", "Core memory")}
+        </h2>
+        {performance && (
+          <label className="select">
+            <select
+              aria-label={t("Metrik grafik", "Chart metric")}
+              value={series}
+              onChange={(e) => {
+                set(null);
+                select(e.target.value);
+              }}
+            >
+              <option value="rps">{t("Permintaan API", "API requests")}</option>
+              <option value="cpu_pct">CPU Core</option>
+              <option value="bytes">{t("Heap Go", "Go heap")}</option>
+            </select>
+            <ChevronDown />
+          </label>
+        )}
         <label className="select">
           <select
             aria-label={t("Rentang waktu", "Time range")}
             value={minutes}
-            onChange={(e) => range(+e.target.value)}
+            onChange={(e) => {
+              set(null);
+              range(+e.target.value);
+            }}
           >
             {[1, 5, 15].map((n) => (
               <option key={n} value={n}>
@@ -48,12 +87,12 @@ export default function Chart({ history }) {
       </header>
       <div className="legend">
         <i />
-        {t("Heap Go", "Go heap")} <b>{bytes(last.bytes)}</b>
+        {label} <b>{format(last)}</b>
       </div>
       <div
         className="plot"
         role="img"
-        aria-label={"Go heap " + bytes(last.bytes)}
+        aria-label={label + " " + format(last)}
         onPointerMove={(e) => {
           let r = e.currentTarget.getBoundingClientRect();
           set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
@@ -63,7 +102,7 @@ export default function Chart({ history }) {
         {[4, 3, 2, 1, 0].map((i) => (
           <div key={i} className="gridline" style={{ bottom: i * 25 + "%" }}>
             <span>
-              {(low + i * step).toFixed(2).replace(".", t(",", "."))} MB
+              {(low + i * step).toFixed(2).replace(".", t(",", "."))} {unit}
             </span>
           </div>
         ))}
@@ -94,7 +133,7 @@ export default function Chart({ history }) {
           >
             {clock(data[idx].time)}
             <br />
-            {bytes(data[idx].bytes)}
+            {format(data[idx])}
           </output>
         )}
         <footer>
