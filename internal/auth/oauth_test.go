@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/pquerna/otp/totp"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -156,4 +158,18 @@ func TestOAuthFlows(t *testing.T) {
 	call("/oauth/google", "PUT", "", map[string]bool{"enabled": true}, 200)
 	call("/auth/v1/identities/github", "DELETE", token, nil, 200)
 	exchange("github", "", begin("github", ""), 409)
+	setup := call("/auth/v1/mfa/enroll", "POST", token, nil, 200)
+	code, err := totp.GenerateCode(setup["secret"].(string), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovery := call("/auth/v1/mfa/confirm", "POST", token, map[string]string{"code": code}, 200)
+	pending := exchange("google", "", begin("google", ""), 200)
+	if pending["mfa_required"] != true || pending["access_token"] != nil || pending["refresh_token"] != nil {
+		t.Fatal("unexpected OAuth session before MFA")
+	}
+	result := call("/auth/v1/mfa/verify", "POST", "", map[string]any{"challenge": pending["challenge"], "code": recovery["recovery_codes"].([]any)[0]}, 200)
+	if result["access_token"] == nil {
+		t.Fatal("missing MFA session")
+	}
 }

@@ -10,6 +10,7 @@ with urlopen(base + "/", timeout=5) as response:
     html = response.read().decode()
     assert "Superlightbase Studio" in html
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+    assert "img-src 'self' data:" in response.headers["Content-Security-Policy"]
 assets = re.findall(r'"(/assets/[^"]+)"', html)
 assert any(url.endswith(".js") for url in assets)
 for url in assets:

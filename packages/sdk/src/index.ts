@@ -17,6 +17,21 @@ export type Session = {
   expires_in: number;
   user: Identity;
 };
+type Challenge = { mfa_required: true; challenge: string; expires_in: number };
+export class MFARequiredError extends Error {
+  #complete: (code: string) => Promise<Session>;
+  constructor(
+    complete: (code: string) => Promise<Session>,
+    readonly expiresIn: number,
+  ) {
+    super("Second factor required");
+    this.name = "MFARequiredError";
+    this.#complete = complete;
+  }
+  verify(code: string) {
+    return this.#complete(code);
+  }
+}
 export type Credentials = { email: string; password: string };
 export type SessionInfo = {
   id: string;
@@ -116,6 +131,25 @@ function userClient(origin: string, jwt: string | TokenSource) {
   return {
     ...dataClient(origin, jwt),
     auth: {
+      mfa: {
+        status: () =>
+          json<{ enabled: boolean; remaining: number }>("/auth/v1/mfa"),
+        enroll: () =>
+          json<{ secret: string; uri: string; qr: string }>(
+            "/auth/v1/mfa/enroll",
+            "POST",
+          ),
+        confirm: (code: string) =>
+          json<{ recovery_codes: string[] }>("/auth/v1/mfa/confirm", "POST", {
+            code,
+          }),
+        regenerate: (code: string) =>
+          json<{ recovery_codes: string[] }>("/auth/v1/mfa/recovery", "POST", {
+            code,
+          }),
+        disable: (code: string) =>
+          json<{ ok: boolean }>("/auth/v1/mfa/disable", "POST", { code }),
+      },
       identities: () => json<LinkedIdentity[]>("/auth/v1/identities"),
       linkIdentity: (provider: OAuthProvider, signal?: AbortSignal) =>
         authorize<{ ok: boolean }>(origin, json, provider, signal),
@@ -195,6 +229,19 @@ export function createClient(url: string, apiKey?: string) {
     throw new TypeError("Expected HTTP(S) origin");
   const { origin } = base;
   const { json } = transport(origin);
+  function requireSession(result: Session | Challenge): Session {
+    if ("mfa_required" in result) {
+      throw new MFARequiredError(
+        (code) =>
+          json<Session>("/auth/v1/mfa/verify", "POST", {
+            challenge: result.challenge,
+            code,
+          }),
+        result.expires_in,
+      );
+    }
+    return result;
+  }
   const pending = new Map<string, Promise<Session>>();
   function refresh(refreshToken: string) {
     checked(refreshToken);
@@ -215,6 +262,14 @@ export function createClient(url: string, apiKey?: string) {
       dispose: state.dispose,
       auth: {
         ...user.auth,
+        mfa: {
+          ...user.auth.mfa,
+          async disable(code: string) {
+            const result = await user.auth.mfa.disable(code);
+            state.signOut();
+            return result;
+          },
+        },
         refresh: state.refresh,
         getSession: state.getSession,
         onAuthStateChange: state.onAuthStateChange,
@@ -238,7 +293,9 @@ export function createClient(url: string, apiKey?: string) {
     asUser: (jwt: string) => userClient(origin, checked(jwt)),
     auth: {
       signInWithOAuth: (provider: OAuthProvider, signal?: AbortSignal) =>
-        authorize<Session>(origin, json, provider, signal),
+        authorize<Session | Challenge>(origin, json, provider, signal).then(
+          requireSession,
+        ),
       forgotPassword: (email: string) =>
         json<{ ok: boolean }>("/auth/v1/forgot-password", "POST", { email }),
       resetPassword: (input: Credentials & { code: string }) =>
@@ -250,7 +307,9 @@ export function createClient(url: string, apiKey?: string) {
           input,
         ),
       login: (input: Credentials) =>
-        json<Session>("/auth/v1/login", "POST", input),
+        json<Session | Challenge>("/auth/v1/login", "POST", input).then(
+          requireSession,
+        ),
       refresh,
       manageSession,
       restoreSession(store: SessionStore) {

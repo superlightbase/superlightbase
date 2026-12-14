@@ -100,6 +100,19 @@ func (s *Service) credentials(ctx context.Context, mode credentialMode, email, p
 	return s.beginSession(ctx, tx, user, !signup)
 }
 func (s *Service) beginSession(ctx context.Context, tx *sql.Tx, user Identity, login bool) (tokens, error) {
+	// Both password and OAuth hold the account lock at this point.
+	if login {
+		var enabled bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM slb_auth.totp WHERE user_id=$1 AND pending_session IS NULL)", user.ID).Scan(&enabled); err != nil {
+			return tokens{}, err
+		}
+		if enabled {
+			return newChallenge(ctx, tx, user.ID)
+		}
+	}
+	return s.openSession(ctx, tx, user, login)
+}
+func (s *Service) openSession(ctx context.Context, tx *sql.Tx, user Identity, login bool) (tokens, error) {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM slb_auth.sessions WHERE expires_at<=now()"); err != nil {
 		return tokens{}, err
 	}
@@ -164,6 +177,10 @@ func reply(w http.ResponseWriter, value any, err error) {
 			status, message = 400, "OAuth tidak tersedia atau permintaan sudah kedaluwarsa"
 		case identityConflict:
 			status, message = 409, "Identitas tidak dapat ditautkan. Masuk dengan metode akun sebelumnya."
+		case invalidMFA:
+			status, message = 400, "Kode MFA tidak valid, sudah digunakan, atau kedaluwarsa"
+		case staleMFA:
+			status, message = 409, "Periksa status MFA dan masuk ulang sebelum mendaftarkan perangkat"
 		case invalidSettings:
 			status, message = 400, "Periksa pengaturan sesi, SMTP dan templat email"
 		case invalid:
@@ -220,6 +237,7 @@ func (s *Service) Mount(router chi.Router) {
 				next.ServeHTTP(w, r.WithContext(ctx))
 			})
 		})
+		s.mountMFA(r)
 		s.mountEmail(r)
 		s.mountOAuth(r)
 		r.Post("/signup", passwordHandler(signupMode))

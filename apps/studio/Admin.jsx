@@ -1,3 +1,4 @@
+import MFA from "./MFA";
 import AuthSettings from "./AuthSettings";
 import React, { useState, useRef, useEffect } from "react";
 import {
@@ -285,6 +286,21 @@ export default function Admin({
       await list(valid);
     });
   }
+  function resetMFA() {
+    perform(async (valid) => {
+      await api("users/" + modal.user.id + "/mfa", "DELETE");
+      if (!valid()) return;
+      dialog(null);
+      refresh();
+      notify(
+        t(
+          "MFA direset dan seluruh sesi dicabut.",
+          "MFA reset and all sessions revoked.",
+        ),
+      );
+      await reload(valid);
+    });
+  }
   function revoke() {
     perform(async (valid) => {
       const { data } = await api(
@@ -438,6 +454,7 @@ export default function Admin({
       </div>
       {!modal && error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {!manager && <MFA />}
       {manager && <AuthSettings {...{ api, perform, busy }} />}
       {!manager ? (
         <Unlock
@@ -517,7 +534,10 @@ export default function Admin({
               <span>
                 <b>{user.email}</b>
                 <small>
-                  {t("Terdaftar", "Created")} {date(user.created_at)} · {user.verified ? t("Terverifikasi","Verified") : t("Belum diverifikasi","Unverified")}
+                  {t("Terdaftar", "Created")} {date(user.created_at)} ·{" "}
+                  {user.verified
+                    ? t("Terverifikasi", "Verified")
+                    : t("Belum diverifikasi", "Unverified")}
                 </small>
               </span>
               <span className={user.active ? "good" : "neutral"}>
@@ -559,9 +579,11 @@ export default function Admin({
           title={
             modal.create
               ? add
-              : modal.target
-                ? t("Cabut sesi?", "Revoke session?")
-                : t("Sesi aktif", "Active sessions")
+              : modal.reset
+                ? t("Reset MFA akun ini?", "Reset MFA for this account?")
+                : modal.target
+                  ? t("Cabut sesi?", "Revoke session?")
+                  : t("Sesi aktif", "Active sessions")
           }
         >
           {modal.create ? (
@@ -608,29 +630,74 @@ export default function Admin({
                 <b>{modal.user.email}</b>
                 <code>{modal.user.id}</code>
               </div>
-              {!modal.sessions.length && (
+              {!modal.target && (
+                <div className="mfaNote">
+                  {modal.user.mfa ? (
+                    <>
+                      {modal.reset ? (
+                        <>
+                          {t(
+                            "Pastikan identitas pemilik akun sudah diperiksa. Reset menghapus MFA dan kode pemulihan serta mencabut semua sesi.",
+                            "Verify the account owner first. Reset removes MFA and recovery codes and revokes every session.",
+                          )}
+                          <footer>
+                            <button
+                              disabled={busy}
+                              onClick={() => dialog({ ...modal, reset: false })}
+                            >
+                              {t("Batal", "Cancel")}
+                            </button>
+                            <button
+                              disabled={busy}
+                              className="danger"
+                              onClick={resetMFA}
+                            >
+                              {t("Ya, reset MFA", "Confirm MFA reset")}
+                            </button>
+                          </footer>
+                        </>
+                      ) : (
+                        <>
+                          {t("MFA aktif", "MFA enabled")}
+                          <button
+                            className="outline"
+                            disabled={busy}
+                            onClick={() => dialog({ ...modal, reset: true })}
+                          >
+                            Reset MFA
+                          </button>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    t("MFA belum aktif", "MFA not enabled")
+                  )}
+                </div>
+              )}
+              {!modal.reset && !modal.sessions.length && (
                 <p>{t("Tidak ada sesi aktif.", "No active sessions.")}</p>
               )}
-              {(modal.target ? [modal.target] : modal.sessions).map(
-                (session) => (
-                  <div className="entry" key={session.id}>
-                    <code>{session.id}</code>
-                    <p>
-                      {t("Login", "Signed in")} · {date(session.created_at)}
-                      <br />
-                      {t("Berakhir", "Expires")} · {date(session.expires_at)}
-                    </p>
-                    {!modal.target && (
-                      <button
-                        className="remove"
-                        onClick={() => dialog({ ...modal, target: session })}
-                      >
-                        {t("Cabut sesi", "Revoke session")}
-                      </button>
-                    )}
-                  </div>
-                ),
-              )}
+              {!modal.reset &&
+                (modal.target ? [modal.target] : modal.sessions).map(
+                  (session) => (
+                    <div className="entry" key={session.id}>
+                      <code>{session.id}</code>
+                      <p>
+                        {t("Login", "Signed in")} · {date(session.created_at)}
+                        <br />
+                        {t("Berakhir", "Expires")} · {date(session.expires_at)}
+                      </p>
+                      {!modal.target && (
+                        <button
+                          className="remove"
+                          onClick={() => dialog({ ...modal, target: session })}
+                        >
+                          {t("Cabut sesi", "Revoke session")}
+                        </button>
+                      )}
+                    </div>
+                  ),
+                )}
               {modal.target && (
                 <>
                   <p>

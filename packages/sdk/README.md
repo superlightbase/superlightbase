@@ -1,10 +1,10 @@
-# Superlightbase SDK 0.8.1
+# Superlightbase SDK 0.8.2
 
-Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.8.1. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
+Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.8.2. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
 
 ## Instalasi lokal
 
-Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.8.1.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
+Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.8.2.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
 
 ## Database dan RPC
 
@@ -44,6 +44,37 @@ async function loadNotes(email, password) {
 ```
 
 Klien pengguna menyediakan auth.me(), auth.sessions(), auth.revokeSession(id) dan auth.logout(). Dengan asUser, kelola sesi di aplikasi. Panggil `client.auth.refresh(session.refresh_token)` sebelum kedaluwarsa, ganti kedua token dan buat klien pengguna baru. Dua refresh bersamaan dengan token sama pada satu klien berbagi satu permintaan. Jangan gunakan ulang token lama. Secara default SDK tidak menyimpan sesi ke disk atau mencoba ulang permintaan HTTP.
+
+## MFA
+
+Gunakan Core 0.8.2 atau lebih baru. Login password dan signInWithOAuth melempar MFARequiredError bila diperlukan faktor kedua. Tangani juga galat kode salah dan kedaluwarsa di formulir. Jangan menyimpan objek tantangan dalam log atau penyimpanan browser.
+
+```js
+import { createClient, MFARequiredError } from "@superlightbase/sdk"
+const client = createClient(location.origin)
+
+async function login(credentials, askForCode) {
+  try {
+    return await client.auth.login(credentials)
+  } catch (error) {
+    if (!(error instanceof MFARequiredError)) throw error
+    const code = await askForCode()
+    return error.verify(code)
+  }
+}
+```
+
+Untuk pendaftaran, gunakan sesi baru dari login. Tampilkan setup.qr langsung sebagai src gambar dengan latar putih dan ruang tepi. Jangan mengirim secret atau uri ke layanan QR eksternal.
+
+```js
+const user = client.asUser(session.access_token)
+const setup = await user.auth.mfa.enroll()
+document.querySelector("#qr").src = setup.qr
+// Setelah pengguna memindai dan memasukkan kode enam digit
+const { recovery_codes } = await user.auth.mfa.confirm(code)
+```
+
+Tampilkan recovery_codes satu kali untuk disimpan pengguna. status() mengembalikan enabled dan remaining. regenerate(code) mengganti seluruh kode pemulihan. disable(code) mencabut semua sesi dan menghapus MFA. Gunakan kode baru untuk setiap operasi. Jika perangkat hilang, gunakan kode pemulihan yang berbeda untuk login dan penonaktifan.
 
 ## Login Google dan GitHub
 

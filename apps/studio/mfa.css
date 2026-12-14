@@ -1,0 +1,82 @@
+.mfaBanner,
+.mfaActions,
+.mfaBanner h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mfaBanner {
+  padding: 20px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.mfaBanner h2 svg {
+  color: var(--blue);
+}
+.mfaBanner p,
+.mfaNote {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.6;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.mfaSetup,
+.mfaSetup form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mfaSetup {
+  margin-top: 12px;
+}
+.mfaSetup img {
+  width: min(100%, 228px);
+  padding: 16px;
+  justify-self: center;
+  background: white;
+  border-radius: 10px;
+}
+.mfaSetup summary {
+  cursor: pointer;
+  color: var(--blue);
+  padding: 8px 0;
+}
+.mfaSetup pre,
+.mfaSetup code {
+  font:
+    13px/1.8 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 0;
+  user-select: all;
+}
+.mfaBanner button,
+.mfaSetup input,
+.mfaNote button {
+  min-height: 44px;
+  justify-content: center;
+}
+.mfaSetup button {
+  flex: 1;
+}
+.mfaSetup input {
+  margin: 6px 0 0;
+}
+.mfaNote {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.mfaNote button.danger,
+.mfaSetup .danger {
+  background: #b42336;
+  color: white;
+  padding: 0 14px;
+}
+.mfaNote button.outline {
+  margin-top: 8px;
+}

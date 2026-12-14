@@ -112,6 +112,9 @@ python3 "$root/scripts/test-backups.py" "$1" "$binary"
 if [ "${SLB_TEST_SDK:-}" = 1 ]; then
     node "$root/packages/sdk/test/integration.mjs" "$1" "$2" "$binary"
 fi
+if [ "${SLB_TEST_MFA:-}" = 1 ]; then
+    node "$root/packages/sdk/test/mfa.mjs" "$1" "$2" "$binary"
+fi
 if [ "${SLB_TEST_MAIL:-}" = 1 ]; then
     node "$root/packages/sdk/test/email.mjs" "$1" "$2" "$binary"
 fi

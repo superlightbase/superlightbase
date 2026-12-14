@@ -70,7 +70,7 @@ func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Servi
 					http.Error(w, "Local only", 403)
 					return
 				}
-				w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+				w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 				w.Header().Set("X-Content-Type-Options", "nosniff")
 				w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 				next.ServeHTTP(w, r)

@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -58,10 +59,19 @@ type Identity struct {
 }
 
 type tokens struct {
-	Access  string   `json:"access_token"`
-	Refresh string   `json:"refresh_token"`
-	Expires int64    `json:"expires_in"`
-	User    Identity `json:"user"`
+	Challenge string   `json:"-"`
+	Access    string   `json:"access_token"`
+	Refresh   string   `json:"refresh_token"`
+	Expires   int64    `json:"expires_in"`
+	User      Identity `json:"user"`
+}
+
+func (v tokens) MarshalJSON() ([]byte, error) {
+	if v.Challenge != "" {
+		return json.Marshal(map[string]any{"mfa_required": true, "challenge": v.Challenge, "expires_in": 300})
+	}
+	type plain tokens
+	return json.Marshal(plain(v))
 }
 
 type accessClaims struct {
@@ -99,7 +109,7 @@ func (s *Service) issue(ctx context.Context, tx *sql.Tx, user Identity, until ti
 	if err != nil {
 		return tokens{}, err
 	}
-	return tokens{access, refresh, expiry.Unix() - now.Unix(), user}, tx.Commit()
+	return tokens{Access: access, Refresh: refresh, Expires: expiry.Unix() - now.Unix(), User: user}, tx.Commit()
 }
 
 func (s *Service) rotate(ctx context.Context, raw string) (tokens, error) {

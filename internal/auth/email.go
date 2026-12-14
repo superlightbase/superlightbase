@@ -155,6 +155,9 @@ func (s *Service) consume(ctx context.Context, email, purpose, code, password st
 		if _, err = tx.ExecContext(ctx, "UPDATE slb_auth.users SET has_password=true,salt=$2,argon2id_v1=$3 WHERE id=$1", id, salt, hash); err != nil {
 			return err
 		}
+		if _, err = tx.ExecContext(ctx, "DELETE FROM slb_auth.mfa_challenges WHERE user_id=$1", id); err != nil {
+			return err
+		}
 		if _, err = tx.ExecContext(ctx, "DELETE FROM slb_auth.sessions WHERE user_id=$1", id); err != nil {
 			return err
 		}

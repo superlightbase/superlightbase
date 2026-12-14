@@ -1,10 +1,10 @@
 # Superlightbase
 
-## SDK JavaScript dan TypeScript 0.8.1
+## SDK JavaScript dan TypeScript 0.8.2
 
 [Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
 
-Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.8.1 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.
+Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.8.2 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.
 
 Untuk membangun paket dan menguji SDK dengan dua proses Core, siapkan binary Core sesuai langkah di bawah lalu jalankan dari root proyek.
 
@@ -15,7 +15,7 @@ SLB_TEST_SDK=1 sh scripts/test-core.sh
 
 Untuk pengujian S3 dengan emulator Raspberry Pi, gunakan `SLB_TEST_SDK=1 python3 scripts/studio-emulator.py --test`.
 
-## Developer Center 0.8.1
+## Developer Center 0.8.2
 
 Buka [Developer Center](http://127.0.0.1:8090/#developer) di Studio. Pilih tabel, kolom pengurutan dan jumlah baris. Salin contoh JavaScript atau TypeScript ke aplikasi Node.js dengan SDK lokal. Siapkan SLB_API_KEY di server atau SLB_ACCESS_TOKEN untuk tabel khusus pengguna. Contoh TypeScript memerlukan deklarasi Node.js untuk process.env.
 
@@ -23,7 +23,7 @@ Tab **Tipe skema** menghasilkan tipe baris untuk semua tabel API yang terlihat d
 
 API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kali menjalankan kueri. Hasil dapat memuat data pribadi. Klik **Bersihkan** untuk menghapusnya dari layar. Kuota API dan aturan RLS tetap berlaku.
 
-## Core Go 0.8.1
+## Core Go 0.8.2
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -257,6 +257,17 @@ Ganti 1 dengan ID hasil POST. RPC sell mengembalikan sold, replay jika struk yan
 - Filter digabung dengan AND. Operator tersedia meliputi eq, neq, gt, gte, lt, lte, like, ilike, is.null dan not.is.null. Gunakan %25 untuk wildcard persen. GET mencadangkan nama parameter limit (default 50, maksimum 100), offset, order (misalnya stock.desc,name.asc) dan include. Primary key menjadi pengurutan akhir. Include menerima satu nama tabel induk dengan satu relasi foreign key yang jelas dan izin SELECT langsung.
 - RPC menerima satu argumen jsonb dan mengembalikan jsonb. Gunakan nama unik tanpa overload, cabut EXECUTE dari PUBLIC dan berikan EXECUTE langsung ke slb_api_user. Seluruh operasi per permintaan memakai transaksi dengan SET LOCAL ROLE. Lihat [contoh SQL](examples/pos.sql). Tes integrasi juga mencakup RLS dengan kebijakan contoh, izin role, kunci gabungan dan transaksi bersamaan.
 
+### MFA dengan aplikasi autentikator
+
+Migrasi 00011 menambahkan faktor TOTP opsional untuk akun aplikasi. Akses admin Studio tetap memakai token admin. Buka [Autentikasi](http://127.0.0.1:8090/#auth) tanpa membuka pengelola admin dan pilih **Kelola MFA saya**. Masuk, pindai QR dengan aplikasi autentikator dan masukkan kode enam digit. Simpan delapan kode pemulihan sebelum menutup dialog. Jangan membagikan QR, URI atau kunci manual. Pendaftaran membutuhkan sesi berumur kurang dari lima menit. Konfirmasi mencabut sesi lain. Dialog Studio meminta logout ketika ditutup.
+
+Kode mengikuti [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) dengan SHA-1 dan interval 30 detik. Sinkronkan waktu Core dan perangkat. Core menerima selisih satu interval dan menolak langkah waktu yang sudah digunakan. Setelah lima percobaan gagal dalam jendela satu menit, tunggu hingga jendela berakhir. Kode pemulihan sekali pakai disimpan sebagai digest SHA-256. Rahasia TOTP dienkripsi AES-GCM dengan kunci turunan dari rahasia penandatanganan Core. Database memuat kunci induk, jadi lindungi akses database dan cadangan lengkap.
+
+- Login password dan OAuth untuk akun MFA mengembalikan HTTP 200 dengan mfa_required, challenge dan expires_in tanpa JWT. Selesaikan dalam lima menit lewat POST /auth/v1/mfa/verify dengan challenge dan code. [SDK](packages/sdk/README.md#mfa) menyediakan MFARequiredError untuk menangani tahap ini.
+- Gunakan JWT untuk GET /auth/v1/mfa dan POST /auth/v1/mfa/enroll (tanpa isi), /confirm, /recovery, /disable (dengan code, semua di bawah /auth/v1/mfa). Pendaftaran baru mengganti QR yang belum dikonfirmasi. Untuk ganti perangkat, nonaktifkan MFA lalu daftar ulang.
+- Menonaktifkan atau mereset MFA menghapus faktor, kode pemulihan, tantangan tertunda dan seluruh sesi. Reset kata sandi mempertahankan MFA. Bila semua faktor hilang, admin dapat memeriksa identitas pemilik secara terpisah lalu membuka akun dan memilih **Reset MFA**. Admin tidak dapat melihat kunci TOTP maupun kode pemulihan.
+- Jalankan `SLB_TEST_SDK=1 SLB_TEST_MFA=1 SLB_TEST_OAUTH=1 SLB_TEST_MAIL=1 sh scripts/test-core.sh` setelah build SDK dan Core untuk pengujian lintas proses. Pengujian memakai akun sementara.
+
 ### Login Google dan GitHub
 
 Migrasi 00010 menambahkan provider, identitas pengguna dan permintaan OAuth sementara. Kedua provider nonaktif secara default. Mengaktifkan satu provider mengizinkan pendaftaran publik melalui provider tersebut tanpa API key. Sesi yang sudah diterbitkan tetap berlaku setelah provider dinonaktifkan. Cabut sesi dari halaman akun bila diperlukan.
@@ -315,7 +326,7 @@ Gunakan JSON untuk POST. Login dan pendaftaran menerima email serta password sep
 | DELETE /auth/v1/sessions/{id} | Bearer JWT | Cabut sesi sendiri berdasarkan ID |
 | POST /auth/v1/logout | Bearer JWT | Cabut sesi saat ini |
 
-Signup, login dan refresh menghasilkan `access_token`, `refresh_token`, `expires_in` dalam detik dan `user`. Secara default JWT HS256 berlaku hingga 15 menit. Server memeriksa sesi aktif setiap permintaan. Sesi secara default berakhir 30 hari setelah dibuat. Kirim satu permintaan refresh pada satu waktu dan ganti kedua token bersama-sama. Pemakaian ulang token refresh lama mencabut sesi terkait, termasuk pasangan yang baru diterbitkan. Login ulang jika rotasi terputus dan hasilnya tidak diketahui.
+Signup, login yang telah selesai dan refresh menghasilkan `access_token`, `refresh_token`, `expires_in` dalam detik dan `user`. Secara default JWT HS256 berlaku hingga 15 menit. Server memeriksa sesi aktif setiap permintaan. Sesi secara default berakhir 30 hari setelah dibuat. Kirim satu permintaan refresh pada satu waktu dan ganti kedua token bersama-sama. Pemakaian ulang token refresh lama mencabut sesi terkait, termasuk pasangan yang baru diterbitkan. Login ulang jika rotasi terputus dan hasilnya tidak diketahui.
 
 Contoh dari root proyek setelah memasang notes.sql, dengan api_key bawaan. Gunakan email uji baru. Untuk akun yang sudah ada, gunakan jalur /auth/v1/login dan ganti argumen key dengan string kosong.
 

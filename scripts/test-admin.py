@@ -140,7 +140,7 @@ print("Studio schema access, identity, UUID, nullable columns and references pas
 
 found = call(accounts+"?search=MANAGED", key, server=replica)["users"]
 assert len(found) == 1 and found[0]["active"] == 1
-assert set(found[0]) == {"email", "id", "created_at", "active", "verified"}
+assert set(found[0]) == {"email", "id", "created_at", "active", "verified", "mfa"}
 assert call(accounts+"?offset=20", key)["users"] == []
 # Populate only the isolated test cluster to exercise the page boundary.
 subprocess.run(["psql", "-Xq", os.environ["SLB_DATABASE_URL"], "-c",

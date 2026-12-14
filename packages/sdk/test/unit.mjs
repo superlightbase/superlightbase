@@ -246,3 +246,26 @@ test("one storage owner per origin and no rotation of displaced tokens", async (
   assert.equal(store.getItem(key), replacement);
   client.auth.restoreSession(store).dispose();
 });
+test("MFA challenges are not sessions and are omitted from serialization", async (t) => {
+  const { MFARequiredError } = await import("@superlightbase/sdk");
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (url.endsWith("/login"))
+      return Response.json({
+        mfa_required: true,
+        challenge: "private-value",
+        expires_in: 300,
+      });
+    assert(url.endsWith("/mfa/verify"));
+    assert.deepEqual(JSON.parse(init.body), {
+      challenge: "private-value",
+      code: "123456",
+    });
+    return Response.json({ access_token: "completed" });
+  });
+  const pending = await client.auth
+    .login({ email: "test@example.test", password: "demo" })
+    .catch((e) => e);
+  assert(pending instanceof MFARequiredError);
+  assert(!JSON.stringify(pending).includes("private-value"));
+  assert.equal((await pending.verify("123456")).access_token, "completed");
+});
