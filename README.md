@@ -1,10 +1,10 @@
 # Superlightbase
 
-## SDK JavaScript dan TypeScript 0.8.0
+## SDK JavaScript dan TypeScript 0.8.1
 
 [Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
 
-Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.8.0 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.
+Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.8.1 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.
 
 Untuk membangun paket dan menguji SDK dengan dua proses Core, siapkan binary Core sesuai langkah di bawah lalu jalankan dari root proyek.
 
@@ -15,7 +15,7 @@ SLB_TEST_SDK=1 sh scripts/test-core.sh
 
 Untuk pengujian S3 dengan emulator Raspberry Pi, gunakan `SLB_TEST_SDK=1 python3 scripts/studio-emulator.py --test`.
 
-## Developer Center 0.8.0
+## Developer Center 0.8.1
 
 Buka [Developer Center](http://127.0.0.1:8090/#developer) di Studio. Pilih tabel, kolom pengurutan dan jumlah baris. Salin contoh JavaScript atau TypeScript ke aplikasi Node.js dengan SDK lokal. Siapkan SLB_API_KEY di server atau SLB_ACCESS_TOKEN untuk tabel khusus pengguna. Contoh TypeScript memerlukan deklarasi Node.js untuk process.env.
 
@@ -23,7 +23,7 @@ Tab **Tipe skema** menghasilkan tipe baris untuk semua tabel API yang terlihat d
 
 API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kali menjalankan kueri. Hasil dapat memuat data pribadi. Klik **Bersihkan** untuk menghapusnya dari layar. Kuota API dan aturan RLS tetap berlaku.
 
-## Core Go 0.8.0
+## Core Go 0.8.1
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -256,6 +256,24 @@ Ganti 1 dengan ID hasil POST. RPC sell mengembalikan sold, replay jika struk yan
 - Tabel ditemukan saat permintaan masuk dalam skema slb_api. Gunakan nama tabel dan fungsi berhuruf kecil, angka dan garis bawah, diawali huruf atau garis bawah. Tabel memerlukan primary key dan GRANT SELECT langsung ke slb_api_user. Berikan hak INSERT, UPDATE atau DELETE sesuai kebutuhan. Untuk kolom serial, berikan USAGE pada sequence terkait. Kolom identity dan generated ditentukan database. PATCH dan DELETE memerlukan filter eq pada seluruh komponen primary key.
 - Filter digabung dengan AND. Operator tersedia meliputi eq, neq, gt, gte, lt, lte, like, ilike, is.null dan not.is.null. Gunakan %25 untuk wildcard persen. GET mencadangkan nama parameter limit (default 50, maksimum 100), offset, order (misalnya stock.desc,name.asc) dan include. Primary key menjadi pengurutan akhir. Include menerima satu nama tabel induk dengan satu relasi foreign key yang jelas dan izin SELECT langsung.
 - RPC menerima satu argumen jsonb dan mengembalikan jsonb. Gunakan nama unik tanpa overload, cabut EXECUTE dari PUBLIC dan berikan EXECUTE langsung ke slb_api_user. Seluruh operasi per permintaan memakai transaksi dengan SET LOCAL ROLE. Lihat [contoh SQL](examples/pos.sql). Tes integrasi juga mencakup RLS dengan kebijakan contoh, izin role, kunci gabungan dan transaksi bersamaan.
+
+### Login Google dan GitHub
+
+Migrasi 00010 menambahkan provider, identitas pengguna dan permintaan OAuth sementara. Kedua provider nonaktif secara default. Mengaktifkan satu provider mengizinkan pendaftaran publik melalui provider tersebut tanpa API key. Sesi yang sudah diterbitkan tetap berlaku setelah provider dinonaktifkan. Cabut sesi dari halaman akun bila diperlukan.
+
+1. Tentukan `SLB_OAUTH_ORIGIN` di server, misalnya `http://127.0.0.1:8090` untuk lokal. Gunakan HTTPS di luar loopback. Aplikasi browser dan Core harus berada pada origin yang sama. Gunakan reverse proxy bila perlu. Jangan mengekspos Studio admin ke internet.
+2. Daftarkan callback tepat sesuai origin di aplikasi web [Google](https://developers.google.com/identity/openid-connect/openid-connect) atau [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps). Salin URL dari Studio setelah mengatur origin. Hindari mencatat query string callback di proxy.
+3. Siapkan pasangan variabel untuk provider pilihan pada setiap proses Core. Simpan rahasia di lingkungan server dan mulai ulang Core. Jangan simpan secret dalam kode, browser atau Git.
+4. Buka [Autentikasi](http://127.0.0.1:8090/#auth), masukkan token admin, lalu pilih **OAuth**. Periksa callback dan klik **Aktifkan**. Status konfigurasi menunjukkan keberadaan variabel server. Login dengan akun uji diperlukan untuk memastikan kredensial diterima provider.
+
+| Provider | Variabel | Path callback |
+|---|---|---|
+| Google | SLB_GOOGLE_CLIENT_ID dan SLB_GOOGLE_CLIENT_SECRET | /auth/v1/oauth/google/callback |
+| GitHub | SLB_GITHUB_CLIENT_ID dan SLB_GITHUB_CLIENT_SECRET | /auth/v1/oauth/github/callback |
+
+SDK memulai POST ke /auth/v1/oauth/{provider}/start dengan challenge PKCE S256. Callback meneruskan kode lewat BroadcastChannel ke tab peminta. POST ke /auth/v1/oauth/{provider}/exchange membutuhkan state sekali pakai, verifier dan kode. Masa berlaku permintaan lima menit. Token provider hanya digunakan untuk membaca profil terverifikasi. GitHub memerlukan email utama terverifikasi melalui [user:email](https://docs.github.com/en/rest/users/emails). Akun yang sudah terdaftar harus masuk terlebih dahulu untuk menautkan identitas dengan email yang sama. Perubahan email di provider yang tidak lagi cocok akan menolak login.
+
+Lihat [contoh SDK](packages/sdk/README.md#login-google-dan-github). Jalankan `SLB_TEST_OAUTH=1 sh scripts/test-core.sh` setelah build untuk pengujian dengan provider simulasi tanpa koneksi eksternal.
 
 ### Pengaturan autentikasi dan SMTP
 

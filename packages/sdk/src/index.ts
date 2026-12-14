@@ -1,3 +1,10 @@
+import {
+  authorize,
+  providerName,
+  type OAuthProvider,
+  type LinkedIdentity,
+} from "./oauth.js";
+export type { OAuthProvider, LinkedIdentity } from "./oauth.js";
 import { manage, type TokenSource, type SessionStore } from "./session.js";
 export type { AuthEvent, SessionStore } from "./session.js";
 import { identifier, table, type JsonRequest } from "./query.js";
@@ -109,6 +116,14 @@ function userClient(origin: string, jwt: string | TokenSource) {
   return {
     ...dataClient(origin, jwt),
     auth: {
+      identities: () => json<LinkedIdentity[]>("/auth/v1/identities"),
+      linkIdentity: (provider: OAuthProvider, signal?: AbortSignal) =>
+        authorize<{ ok: boolean }>(origin, json, provider, signal),
+      unlinkIdentity: (provider: OAuthProvider) =>
+        json<{ ok: boolean }>(
+          "/auth/v1/identities/" + providerName(provider),
+          "DELETE",
+        ),
       requestVerification: () =>
         json<{ ok: boolean }>("/auth/v1/request-verification", "POST"),
       verifyEmail: (code: string) =>
@@ -222,6 +237,8 @@ export function createClient(url: string, apiKey?: string) {
     ...dataClient(origin, apiKey),
     asUser: (jwt: string) => userClient(origin, checked(jwt)),
     auth: {
+      signInWithOAuth: (provider: OAuthProvider, signal?: AbortSignal) =>
+        authorize<Session>(origin, json, provider, signal),
       forgotPassword: (email: string) =>
         json<{ ok: boolean }>("/auth/v1/forgot-password", "POST", { email }),
       resetPassword: (input: Credentials & { code: string }) =>

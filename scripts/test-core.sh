@@ -115,6 +115,9 @@ fi
 if [ "${SLB_TEST_MAIL:-}" = 1 ]; then
     node "$root/packages/sdk/test/email.mjs" "$1" "$2" "$binary"
 fi
+if [ "${SLB_TEST_OAUTH:-}" = 1 ]; then
+    (cd "$root" && SLB_OAUTH_TEST_DB="$SLB_DATABASE_URL" go test -count=1 ./internal/auth -run TestOAuthFlows)
+fi
 python3 "$root/scripts/test-security.py" "$1" "$2" "$binary"
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
 curl -fsS --noproxy '*' "http://127.0.0.1:$1/metrics" | grep '"db_max":10'

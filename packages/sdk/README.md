@@ -1,10 +1,10 @@
-# Superlightbase SDK 0.8.0
+# Superlightbase SDK 0.8.1
 
-Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.8.0. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
+Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.8.1. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
 
 ## Instalasi lokal
 
-Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.8.0.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
+Dari folder paket, jalankan `npm ci && npm test && npm pack`. Di proyek aplikasi, pasang arsip dengan `npm install ./superlightbase-sdk-0.8.1.tgz` setelah menyalinnya ke direktori proyek. Paket ini tidak membutuhkan dependensi runtime.
 
 ## Database dan RPC
 
@@ -44,6 +44,30 @@ async function loadNotes(email, password) {
 ```
 
 Klien pengguna menyediakan auth.me(), auth.sessions(), auth.revokeSession(id) dan auth.logout(). Dengan asUser, kelola sesi di aplikasi. Panggil `client.auth.refresh(session.refresh_token)` sebelum kedaluwarsa, ganti kedua token dan buat klien pengguna baru. Dua refresh bersamaan dengan token sama pada satu klien berbagi satu permintaan. Jangan gunakan ulang token lama. Secara default SDK tidak menyimpan sesi ke disk atau mencoba ulang permintaan HTTP.
+
+## Login Google dan GitHub
+
+Aktifkan provider dari Studio. Gunakan browser modern pada origin Core yang sama, dengan HTTPS atau loopback. Panggil login dari klik pengguna agar browser mengizinkan popup. SDK tidak memerlukan API key untuk login sosial.
+
+```js
+import { createClient } from "@superlightbase/sdk"
+
+const client = createClient(location.origin)
+let user
+document.querySelector("#google").onclick = async () => {
+  try {
+    const session = await client.auth.signInWithOAuth("google")
+    user = client.auth.manageSession(session)
+    console.log(await user.auth.identities())
+  } catch (error) {
+    console.error(error.message)
+  }
+}
+```
+
+Untuk GitHub gunakan `client.auth.signInWithOAuth("github")`. Bila email sudah terdaftar, masuk dengan metode lama. Dari klik terpisah, panggil `await user.auth.linkIdentity("github")` untuk menautkan identitas dengan email terverifikasi yang sama. Gunakan `await user.auth.unlinkIdentity("github")` untuk melepasnya. Akun harus memiliki password atau provider aktif lain. Pelepasan identitas tidak mencabut sesi yang sudah ada.
+
+signInWithOAuth dan linkIdentity menerima AbortSignal opsional sebagai argumen kedua untuk membatalkan saat menunggu callback. Jika popup ditutup tanpa callback, permintaan bisa menunggu hingga lima menit. Panggil user.dispose() ketika pengelola sesi selesai digunakan.
 
 ## Verifikasi dan pemulihan akun
 

@@ -36,3 +36,10 @@ if (managed) {
   sub.unsubscribe();
   managed.dispose();
 }
+const login = await client.auth.signInWithOAuth("google");
+const account = client.asUser(login.access_token);
+const identities = await account.auth.identities();
+await account.auth.linkIdentity("github");
+await account.auth.unlinkIdentity("github");
+// @ts-expect-error providers are restricted
+client.auth.signInWithOAuth("other");

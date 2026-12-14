@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
@@ -20,10 +21,11 @@ const audience = "slb-access"
 var unauthorized = errors.New("invalid session")
 
 type Service struct {
-	db      *sql.DB
-	key     string
-	secret  []byte
-	hashing chan struct{}
+	db                *sql.DB
+	key               string
+	secret            []byte
+	hashing           chan struct{}
+	providerTransport http.RoundTripper
 }
 
 func randomBytes(n int) []byte {

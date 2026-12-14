@@ -1,5 +1,7 @@
+import OAuthProviders from "./OAuthProviders";
 import React, { useState } from "react";
 import {
+  Link2,
   Clock3,
   Mail,
   History,
@@ -17,7 +19,7 @@ export default function AuthSettings({ api, perform, busy }) {
   const cfg = data?.settings;
   function load(next) {
     perform(async (valid) => {
-      const { data } = await api("auth-settings");
+      const { data } = await api(next === "oauth" ? "oauth" : "auth-settings");
       if (valid()) {
         set(data);
         select(next);
@@ -65,6 +67,7 @@ export default function AuthSettings({ api, perform, busy }) {
         {[
           ["session", Clock3, t("Masa sesi", "Session lifetime")],
           ["email", Mail, "Email & SMTP"],
+          ["oauth", Link2, "OAuth"],
           ["history", History, t("Riwayat login", "Login history")],
         ].map(([id, Icon, label]) => (
           <button
@@ -79,7 +82,13 @@ export default function AuthSettings({ api, perform, busy }) {
           </button>
         ))}
       </div>
-      {tab === "history" ? (
+      {tab === "oauth" ? (
+        <OAuthProviders
+          providers={data}
+          update={set}
+          {...{ api, perform, busy }}
+        />
+      ) : tab === "history" ? (
         <>
           <header>
             <p>

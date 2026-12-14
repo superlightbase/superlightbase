@@ -56,7 +56,7 @@ func (s *Service) credentials(ctx context.Context, mode credentialMode, email, p
 	salt := randomBytes(16)
 	var expected []byte
 	if !signup {
-		err = s.db.QueryRowContext(ctx, "SELECT id,salt,argon2id_v1 FROM slb_auth.users WHERE email=$1", email).Scan(&user.ID, &salt, &expected)
+		err = s.db.QueryRowContext(ctx, "SELECT id,salt,argon2id_v1 FROM slb_auth.users WHERE email=$1 AND has_password", email).Scan(&user.ID, &salt, &expected)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return tokens{}, err
 		}
@@ -97,16 +97,19 @@ func (s *Service) credentials(ctx context.Context, mode credentialMode, email, p
 	if mode == adminCreate {
 		return tokens{User: user}, tx.Commit()
 	}
-	if _, err = tx.ExecContext(ctx, "DELETE FROM slb_auth.sessions WHERE expires_at<=now()"); err != nil {
+	return s.beginSession(ctx, tx, user, !signup)
+}
+func (s *Service) beginSession(ctx context.Context, tx *sql.Tx, user Identity, login bool) (tokens, error) {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM slb_auth.sessions WHERE expires_at<=now()"); err != nil {
 		return tokens{}, err
 	}
 	var until time.Time
-	err = tx.QueryRowContext(ctx, "INSERT INTO slb_auth.sessions(user_id,expires_at) SELECT $1,now()+days*interval '1 day' FROM slb_auth.settings WHERE singleton RETURNING id,expires_at", user.ID).Scan(&user.Session, &until)
+	err := tx.QueryRowContext(ctx, "INSERT INTO slb_auth.sessions(user_id,expires_at) SELECT $1,now()+days*interval '1 day' FROM slb_auth.settings WHERE singleton RETURNING id,expires_at", user.ID).Scan(&user.Session, &until)
 	if err != nil {
 		return tokens{}, err
 	}
 	result, err := s.issue(ctx, tx, user, until)
-	if !signup && err == nil {
+	if login && err == nil {
 		_ = logLogin(ctx, s.db, user.ID, true)
 	}
 	return result, err
@@ -157,6 +160,10 @@ func reply(w http.ResponseWriter, value any, err error) {
 		message := "Layanan autentikasi tidak tersedia"
 		status = 503
 		switch err {
+		case invalidOAuth:
+			status, message = 400, "OAuth tidak tersedia atau permintaan sudah kedaluwarsa"
+		case identityConflict:
+			status, message = 409, "Identitas tidak dapat ditautkan. Masuk dengan metode akun sebelumnya."
 		case invalidSettings:
 			status, message = 400, "Periksa pengaturan sesi, SMTP dan templat email"
 		case invalid:
@@ -214,6 +221,7 @@ func (s *Service) Mount(router chi.Router) {
 			})
 		})
 		s.mountEmail(r)
+		s.mountOAuth(r)
 		r.Post("/signup", passwordHandler(signupMode))
 		r.Post("/login", passwordHandler(loginMode))
 		r.Post("/refresh", func(w http.ResponseWriter, r *http.Request) {
