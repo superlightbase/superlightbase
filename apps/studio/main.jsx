@@ -23,6 +23,7 @@ import {
   ShieldOff,
   Network,
   HardDrive,
+  Archive,
   Clock3,
   Search,
   PanelLeft,
@@ -51,6 +52,7 @@ const pages = {
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
   storage: ["Storage", HardDrive],
+  backups: [t("Backup", "Backups"), Archive],
   logs: ["Log Explorer", ScrollText],
   docs: [t("Dokumentasi API", "API docs"), BookOpen],
   settings: [t("Pengaturan", "Settings"), Settings],
@@ -456,12 +458,14 @@ function App() {
               {(page === "auth" ||
                 page === "schema" ||
                 page === "logs" ||
+                page === "backups" ||
                 page === "storage") && (
                 <Admin
                   key={page}
                   schema={page === "schema"}
                   logs={page === "logs"}
                   storage={page === "storage"}
+                  backups={page === "backups"}
                   info={info}
                   refresh={refresh}
                   refreshRef={adminRefresh}

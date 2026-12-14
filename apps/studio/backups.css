@@ -1,0 +1,117 @@
+.backups {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.backups > header,
+.backups > footer,
+.backup-row,
+.backup-overview,
+.backups > h3 {
+  padding: 18px 20px;
+}
+.backups > header {
+  flex-wrap: wrap;
+}
+.backups > header h2 {
+  margin-right: auto;
+}
+.backup-overview,
+.backup-row {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  border-top: 1px solid var(--border);
+}
+.backup-overview {
+  background: var(--bg);
+  grid-template-columns: 1fr 1fr auto;
+  border-bottom: 1px solid var(--border);
+}
+.backup-overview div {
+  display: grid;
+  align-items: center;
+  gap: 6px 12px;
+  grid-template-columns: auto 1fr;
+}
+.backup-overview svg {
+  grid-row: span 2;
+  color: var(--blue);
+}
+.backup-overview span,
+.backup-row small,
+.backups > footer,
+.backup-empty p {
+  color: var(--dim);
+  font-size: 13px;
+}
+.backup-row b,
+.backup-overview b {
+  font-size: 14px;
+}
+.backup-row small,
+.backups > footer code {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.backups > footer {
+  border-top: 1px solid var(--border);
+  line-height: 1.6;
+}
+.backups > footer svg {
+  flex: none;
+}
+.backups > h3 {
+  font-size: 14px;
+}
+.backup-result,
+.backups > p {
+  padding: 12px 20px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.backup-empty {
+  text-align: center;
+  padding: 32px 16px 44px;
+}
+.backup-empty svg {
+  display: block;
+  margin: 0 auto 14px;
+  color: var(--blue);
+  width: 32px;
+  height: 32px;
+}
+.backup-empty p {
+  margin: 10px 0;
+}
+.backups .backup-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.backup-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 880px) {
+  .backup-overview {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .backup-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .backups .backup-row .shield {
+    display: none;
+  }
+  .backup-row > div:nth-child(2) {
+    grid-column: span 2;
+  }
+  .backup-row button {
+    min-height: 44px;
+  }
+  .backups > header h2 {
+    width: 100%;
+  }
+}

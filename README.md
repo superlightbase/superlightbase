@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.5.2
+## Core Go 0.5.3
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -40,7 +40,17 @@ curl -f -H "Authorization: Bearer $SLB_API_KEY" -H 'X-File-Name: laporan%20haria
 
 Metadata tersimpan di skema PostgreSQL `slb_storage`. Isi file berada di `data/core-storage` relatif terhadap direktori konfigurasi. Gunakan `storage_dir` atau variabel prioritas `SLB_STORAGE_DIR` untuk mengubah lokasi. Semua proses Core dengan database yang sama harus memakai direktori yang sama. Memindahkan lokasi memerlukan penyalinan file lama saat Core berhenti.
 
-Untuk mencadangkan, hentikan semua proses Core, simpan database dan direktori file sebagai satu set, lalu jalankan kembali Core. Gangguan saat penulisan atau penghapusan dapat menyisakan file tanpa metadata. Jika menggunakan S3, cadangkan juga objek dari bucket fisik. Pencadangan otomatis belum tersedia.
+#### Backup dan pemulihan
+
+Buka [Backup](http://127.0.0.1:8091/#backups) dengan token dari `./bin/slb admin-token`. Port 8090 juga mendukung backup lokal jika semua file sumber berada di disk. Gunakan proses yang dapat membaca semua file S3 jika ada. Untuk rilis ini, PostgreSQL harus lokal dan alat `pg_dump` serta `pg_restore` yang sesuai dengan versi server harus tersedia dalam PATH Core. Gunakan akun PostgreSQL yang bisa membaca semua tabel dan melewati RLS untuk dump lengkap.
+
+1. **Buat backup** menyimpan snapshot PostgreSQL format custom dan seluruh file yang tercatat di katalog Storage dalam satu arsip tar terenkripsi age. Core menahan perubahan tabel file saat menyalin data dan memeriksa SHA-256 setiap file. File hilang, rusak, atau sumber S3 yang tidak bisa diakses menggagalkan pembuatan arsip. Konfigurasi server, kunci aplikasi, role global PostgreSQL, token admin, kunci penandatanganan dan sesi pengguna tidak disertakan.
+2. Tujuan awal adalah folder lokal `<storage_dir>-backups` (default `data/core-storage-backups`). Pilihan **Lokal + salinan S3** juga mengirim arsip terenkripsi ke `superlightbase/backups/<id>.age` pada bucket fisik aktif. Beri izin PutObject dan GetObject di prefiks ini. Jika transfer gagal, periksa salinan lokal. Simpan file pendamping `.age.s3` agar Studio bisa menemukan salinan S3 meski arsip lokal sudah hilang. Untuk pemulihan setelah kehilangan direktori lokal, unduh arsip .age dari penyedia tepercaya dengan nama aslinya dan letakkan bersama kunci yang cocok di direktori backup.
+3. **Simpan salinan backup.key di tempat aman yang terpisah** setelah backup pertama. Kehilangan kunci membuat arsip tidak dapat dipulihkan. Lindungi direktori backup dan volume kerja, termasuk dari pengguna lain. File sementara selama pembuatan dan verifikasi dapat berisi data tanpa enkripsi. Jika Core mati mendadak, periksa sisa direktori .job-* setelah proses benar-benar berhenti.
+4. **Verifikasi** membaca arsip lengkap, memeriksa autentikasi enkripsi, struktur tar dan daftar isi pg_restore. Lakukan uji pemulihan berkala untuk memastikan seluruh data dapat digunakan. Hanya pulihkan arsip tepercaya karena PostgreSQL mengeksekusi definisi objek saat restore.
+5. **Pulihkan** memerlukan konfirmasi `PULIHKAN`, hak CREATEDB, serta role dan ekstensi yang diperlukan pada klaster yang sama. Core membuat database baru `slb_restore_*` dan folder bernama sama di dalam direktori backup. Semua objek termasuk dari S3 dipulihkan sebagai file lokal dan diperiksa ulang terhadap SHA-256 di katalog. Jika gagal, database baru yang disebutkan di pesan kesalahan perlu diperiksa. Core tidak menghapus database. Database aktif tidak dialihkan. Untuk meninjau hasil, jalankan Core terpisah dengan SLB_DATABASE_URL menuju database baru, SLB_STORAGE_DIR menuju folder hasil, SLB_STORAGE_BACKEND=local, SLB_PORT berbeda dan kunci aplikasi khusus. Periksa izin, data dan file sebelum beralih.
+
+**Atur jadwal** menyimpan waktu harian per port Core menurut jam server. Opsi ini awalnya nonaktif. Core harus aktif pada menit yang dipilih. Jadwal terlewat tidak dijalankan ulang. Pilih satu port saja untuk menghindari duplikasi. Pekerjaan berjalan di latar belakang maksimal 30 menit, satu operasi per database pada satu waktu. Status terakhir berlaku selama proses berjalan. Riwayat arsip dibaca dari disk. Arsip lama tidak dihapus otomatis. Sediakan ruang untuk dump, arsip dan ekstraksi. Salinan pada emulator hanya untuk pengembangan.
 
 #### Storage Provider Manager
 

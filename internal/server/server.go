@@ -23,7 +23,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.5.2"
+const Version = "0.5.3"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -61,6 +61,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	cancel()
+	store.StartBackups(ctx, pg, cfg.Port)
 	srv := &http.Server{Handler: routes(ctx, db, sessions, store), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	slog.Info("Core siap", "version", Version, "address", listener.Addr().String(), "migrations_applied", applied)
 	done := make(chan error, 1)

@@ -33,9 +33,10 @@ var bucketName = regexp.MustCompile("^[a-z][a-z0-9_-]{0,62}$")
 var objectID = regexp.MustCompile("^[A-Z2-7]{26}$")
 
 type Store struct {
-	db     *sql.DB
-	root   *os.Root
-	remote *remote
+	backups *backups
+	db      *sql.DB
+	root    *os.Root
+	remote  *remote
 }
 
 func Open(db *sql.DB, path string) (*Store, error) {
@@ -52,7 +53,13 @@ func Open(db *sql.DB, path string) (*Store, error) {
 	}
 	return &Store{db: db, root: root, remote: remote}, nil
 }
-func (s *Store) Close() error { return s.root.Close() }
+func (s *Store) Close() error {
+	if m := s.backups; m != nil {
+		m.cancel()
+		m.wg.Wait()
+	}
+	return s.root.Close()
+}
 
 func send(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -425,6 +432,9 @@ func (s *Store) files(admin bool) http.HandlerFunc {
 }
 
 func (s *Store) MountAdmin(r chi.Router) {
+	if s.backups != nil {
+		s.backups.mount(r)
+	}
 	r.Get("/storage", s.catalog)
 	r.Post("/storage/providers/check", s.checkS3)
 	r.Post("/storage/{bucket}/files/{id}/migrate", s.migrate)
