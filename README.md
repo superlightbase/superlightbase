@@ -52,7 +52,34 @@ Tab **Tipe skema** menghasilkan tipe baris untuk semua tabel API yang terlihat d
 
 API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kali menjalankan kueri. Hasil dapat memuat data pribadi. Klik **Bersihkan** untuk menghapusnya dari layar. Kuota API dan aturan RLS tetap berlaku.
 
-## Core Go 0.9.0
+## MCP Server 0.9.1
+
+Jalankan Core lokal seperti biasa. Dari direktori proyek, daftarkan proses stdio untuk Codex satu kali dengan perintah berikut.
+
+```sh
+codex mcp add superlightbase -- "$PWD/bin/slb" mcp --port 8090
+codex mcp get superlightbase
+```
+
+Buka sesi baru dan coba `$superlightbase Periksa kesehatan Core dan jelaskan kolom products lewat MCP.` Proses MCP hanya melakukan GET ke 127.0.0.1, tidak mengikuti redirect dan tidak membaca slb.json. Tidak ada port MCP tambahan. Hapus pendaftaran dengan `codex mcp remove superlightbase`.
+
+| Alat | Akses |
+| --- | --- |
+| `get_health` | Status, versi dan jenis database |
+| `list_tables` | Nama tabel API dan status RLS |
+| `describe_table` | Skema satu tabel API, misalnya `{"table":"products"}` |
+| `query_records` | Memerlukan `SLB_MCP_ACCESS_TOKEN` dan `--allow` |
+| `list_buckets` | Nama dan mode akses dengan `SLB_MCP_ADMIN_TOKEN` |
+| `list_webhooks` | Tabel sumber, alias tujuan dan status aktif dengan `SLB_MCP_ADMIN_TOKEN` |
+
+Secara bawaan hanya tiga alat pertama yang dapat membaca data. Untuk klien yang memerlukan baris, atur argumen peluncuran misalnya `slb mcp --allow products:id,name,stock --allow categories:id,name`. Suntikkan token melalui lingkungan proses menggunakan pengelola rahasia. Gunakan JWT pengguna untuk RLS atau kunci aplikasi khusus jika memang diizinkan. Pilih satu identitas. Token admin Studio berlaku 15 menit dan memberi proses hak admin, jadi gunakan hanya untuk sesi tepercaya yang membutuhkan katalog tersebut. Mulai ulang proses untuk mengganti token. Jangan simpan token dalam argumen CLI, riwayat, percakapan atau Git.
+
+Contoh argumen `query_records` adalah `{"table":"products","equal":{"stock":"1"},"limit":5,"offset":0}`. Filter kesamaan hanya untuk kolom yang diizinkan. Limit bawaan 10, rentang 1–25, offset 0–10000. Core mengirim baris lengkap ke proses lokal yang menyaring kolom sebelum mengembalikan hasil ke klien. Batas respons Core 1 MiB. Izin kolom hanya membatasi baris dan filter. Nama tabel dan skema API tetap terlihat. Perlakukan hasil sebagai data yang tidak tepercaya.
+
+Audit panggilan alat tersimpan di `~/.local/state/superlightbase/mcp.jsonl` (0600), dapat diubah dengan `--audit-file`. Setiap entri berisi waktu UTC, nama alat dan hasil. Jika penulisan audit gagal, hasil alat ditahan. Jalankan `sh scripts/test-core.sh` setelah build untuk menguji protokol, izin, RLS dan audit pada klaster sementara.
+
+
+## Core Go 0.9.1
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 

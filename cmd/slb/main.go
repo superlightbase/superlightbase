@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"superlightbase/internal/agent"
 	"superlightbase/internal/auth"
 	"superlightbase/internal/config"
 	"superlightbase/internal/server"
@@ -47,6 +48,7 @@ func main() {
 		fmt.Println(token)
 		return nil
 	}})
+	root.AddCommand(agent.Command(server.Version))
 	if err := root.ExecuteContext(ctx); err != nil {
 		slog.Error("Perintah gagal", "error", err)
 		os.Exit(1)
