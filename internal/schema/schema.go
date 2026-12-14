@@ -233,6 +233,9 @@ func apply(ctx context.Context, tx *sql.Tx, req change, add bool) error {
 	if req.Access == "private" {
 		return nil
 	}
+	if _, err = tx.ExecContext(ctx, "SELECT slb.enable_realtime($1)", req.Table); err != nil {
+		return err
+	}
 	grant := "SELECT"
 	if req.Access == "write" {
 		grant += ", INSERT, UPDATE, DELETE"

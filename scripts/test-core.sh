@@ -85,6 +85,7 @@ GRANT SELECT ON slb_api.private_table TO PUBLIC;
 CREATE TABLE slb_api.inventory(store integer, product integer, qty integer, PRIMARY KEY(store,product));
 GRANT SELECT, INSERT, UPDATE ON slb_api.inventory TO slb_api_user;
 ALTER TABLE slb_api.inventory ENABLE ROW LEVEL SECURITY;
+SELECT slb.enable_realtime('inventory');
 CREATE POLICY store_filter ON slb_api.inventory USING (store=1);
 INSERT INTO slb_api.inventory VALUES (1,1,2),(2,1,5);
 CREATE FUNCTION slb_api.private_func(jsonb) RETURNS jsonb LANGUAGE sql AS 'SELECT $1';

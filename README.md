@@ -1,6 +1,6 @@
 # Superlightbase
 
-## Core Go 0.6.0
+## Core Go 0.6.1
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -43,10 +43,25 @@ function pantau(table, token, onEvent) {
 ```
 
 - `READY` berisi table dan visible (jumlah baris terlihat) sebagai titik awal. Ambil isi awal dengan REST bila diperlukan. Setelah itu, `INSERT` dan `UPDATE` berisi key dan record terbaru. `DELETE` hanya memuat key yang sebelumnya terlihat. Perubahan primary key bisa menghasilkan pasangan INSERT dan DELETE.
-- Core membandingkan hasil SELECT tiap detik selama koneksi aktif, memakai role dan identitas transaksi REST. Perubahan cakupan RLS juga bisa mengakibatkan INSERT atau DELETE. Event menunjukkan selisih antarpembacaan. Perubahan cepat dapat tergabung atau hilang. Urutan commit dan pemutaran ulang tidak tersedia. Setelah koneksi terputus, sambungkan kembali dan muat ulang data dengan REST.
+- Core membandingkan hasil SELECT saat menerima notifikasi PostgreSQL dan tiap 3 detik untuk memeriksa ulang izin serta perubahan yang terlewat. Keduanya memakai role dan identitas transaksi REST. Perubahan cakupan RLS juga bisa mengakibatkan INSERT atau DELETE. Event menunjukkan selisih antarpembacaan. Perubahan cepat dapat tergabung atau hilang. Urutan commit dan pemutaran ulang tidak tersedia. Setelah koneksi terputus, sambungkan kembali dan muat ulang data dengan REST.
 - Setiap koneksi menghitung satu permintaan untuk kuota API key. Core memeriksa ulang kunci atau sesi pada setiap siklus. Kode penutupan 4401 menandakan kredensial tidak berlaku, 4403 tabel tidak tersedia, 4409 ukuran melampaui batas, 4429 kuota habis dan 1011 gangguan layanan.
 - Maksimal 32 koneksi per proses. Per langganan, batasnya 500 baris yang terlihat, 128 KiB JSON per baris dan 2 MiB total. Gunakan untuk tabel kecil. Beban SELECT meningkat seiring jumlah pelanggan dan ukuran data. `GET /metrics` memuat realtime.subscriptions, realtime.events dan realtime.limit per proses.
-- Uji singkat Raspberry Pi 4 ARM64 dengan 8 koneksi selama 5,05 detik pada tabel inventory (satu baris terlihat per koneksi) mencatat RSS Core 67.276 KiB, heap Go 20,23 MiB dan CPU Core 2,91% dari satu inti. Sampel setelah tes integrasi ini tidak mengukur PostgreSQL, proses klien atau kapasitas maksimum.
+
+#### Notifikasi PostgreSQL
+
+Setiap proses Core membuka satu koneksi PostgreSQL khusus di luar pool max_connections untuk `LISTEN slb_realtime_v1`. Gunakan koneksi langsung atau pooler dengan sesi tetap. Dalam mode **LISTEN / NOTIFY**, trigger AFTER STATEMENT mengirim nama tabel setelah transaksi INSERT, UPDATE, DELETE atau TRUNCATE berhasil commit. Nama tersebut terlihat oleh listener lain di database yang sama. Isi baris dan token tidak dikirim melalui kanal ini. Core menggabungkan sinyal selama sekitar 20 ms dan membaca ulang data untuk setiap langganan terkait. Notifikasi saja tidak memberi akses ke baris. Perubahan kebijakan RLS, akses ke partisi secara langsung atau perubahan pada tabel lain yang memengaruhi kebijakan dapat menunggu pemeriksaan berkala.
+
+Migrasi 00008 memasang trigger pada tabel utama slb_api bernama valid dengan primary key, grant SELECT eksplisit ke role aplikasi atau pengguna dan izin TRIGGER untuk Core. Studio memasangnya saat membuat tabel dengan akses API. Untuk tabel yang dibuat lewat SQL setelah migrasi, jalankan perintah berikut sebagai pemilik yang memiliki hak pada fungsi slb. Ganti products dengan nama tabel.
+
+```sql
+SELECT slb.enable_realtime('products');
+```
+
+Tanpa trigger aktif atau saat listener terputus, Core beralih ke **Polling** setiap detik. Listener mencoba kembali dengan jeda 1 hingga 30 detik dan menyegarkan semua langganan setelah tersambung. Jika database sendiri tidak tersedia, WebSocket bisa ditutup dengan kode 1011. Klien tetap harus menangani penyambungan ulang. Pesan READY berisi mode `notify` atau `poll`. Tambahkan `status: true` pada pesan awal untuk menerima pesan MODE saat mode berubah, seperti di Inspector.
+
+Metrik realtime mencakup `listening` (koneksi LISTEN proses ini), `notifications` (sinyal diterima), `snapshots` (upaya pembacaan) dan `reconnects` (percobaan sambung ulang). Untuk uji ARM64, kompilasi klien dengan `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o bin/check-realtime ./scripts/realtime`, kemudian jalankan `sh scripts/test-core.sh bin/slb-linux-arm64 bin/check-realtime` di Pi. Tes memutus listener hanya pada klaster sementara untuk memeriksa pemulihan.
+
+Uji lokal 0.6.1 memakai dua proses Core pada mesin yang sama. Median 12 permintaan dari awal PATCH REST hingga event UPDATE diterima melalui WebSocket proses lain adalah 24,7 ms di Mac dan 29,7 ms di Raspberry Pi 4 ARM64. Nilai maksimum pada Pi 34,3 ms. Dengan 8 langganan pada tabel inventory yang menampilkan satu baris, tercatat 24 pembacaan dalam 10 detik tanpa perubahan di kedua mesin. Sampel Pi mencatat RSS Core 72.152 KiB, heap Go 20,58 MiB dan CPU 0,98% dari satu inti. Angka ini tidak mencakup PostgreSQL atau klien dan tidak menunjukkan kapasitas maksimum.
 
 ### Keamanan dan akses
 

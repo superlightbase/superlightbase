@@ -17,4 +17,5 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog
 AS 'SELECT jsonb_build_object(''count'',count(*)) FROM slb_api.notes';
 REVOKE EXECUTE ON FUNCTION slb_api.note_count(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION slb_api.note_count(jsonb) TO slb_authenticated;
+SELECT slb.enable_realtime('notes');
 COMMIT;

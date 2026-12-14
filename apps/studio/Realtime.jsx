@@ -34,6 +34,7 @@ const types = ["INSERT", "UPDATE", "DELETE"];
 export default function Realtime({ tables }) {
   const [table, select] = useState(tables[0]?.name || "");
   const [status, setStatus] = useState("idle");
+  const [mode, setMode] = useState("");
   const [error, report] = useState("");
   const [events, update] = useState([]);
   const [filter, choose] = useState("");
@@ -88,7 +89,7 @@ export default function Realtime({ tables }) {
     socket.current = ws;
     ws.onopen = () => {
       if (socket.current !== ws) return;
-      ws.send(JSON.stringify({ table, token: credential }));
+      ws.send(JSON.stringify({ table, token: credential, status: true }));
       credential = "";
     };
     ws.onclose = (e) => {
@@ -110,7 +111,8 @@ export default function Realtime({ tables }) {
           ? JSON.rawJSON(context.source)
           : value,
       );
-      if (event.type === "READY") {
+      if (event.type === "READY" || event.type === "MODE") {
+        setMode(event.mode);
         setStatus("live");
         return;
       }
@@ -184,6 +186,11 @@ export default function Realtime({ tables }) {
           <>
             <div className="rt-count">
               <Activity />
+              {live && (
+                <span className={mode === "notify" ? "good" : "neutral"}>
+                  {mode === "notify" ? "LISTEN / NOTIFY" : "Polling"}
+                </span>
+              )}
               {count} {t("perubahan", "changes")} ·{" "}
               {selected?.rls
                 ? t("RLS aktif", "RLS enabled")
@@ -264,9 +271,16 @@ export default function Realtime({ tables }) {
         ))
       )}
       <footer>
+        {live &&
+          (mode === "notify"
+            ? t(
+                "Notifikasi PostgreSQL dan pemeriksaan ulang tiap 3 detik.",
+                "PostgreSQL notifications with a 3-second safety check.",
+              )
+            : t("Pemeriksaan tiap detik.", "Checks every second."))}{" "}
         {t(
-          "Pemeriksaan setiap detik · 100 event terakhir · Maksimal 500 baris terlihat. DELETE juga bisa berarti baris keluar dari cakupan RLS.",
-          "Checks every second · Latest 100 events · Up to 500 visible rows. DELETE can also mean a row left your RLS scope.",
+          "100 event terakhir · Maksimal 500 baris terlihat. DELETE juga bisa berarti baris keluar dari cakupan RLS.",
+          "Latest 100 events · Up to 500 visible rows. DELETE can also mean a row left your RLS scope.",
         )}
       </footer>
     </section>

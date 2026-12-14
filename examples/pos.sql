@@ -51,4 +51,6 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION slb_api.sell(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION slb_api.sell(jsonb) TO slb_api_user;
+SELECT slb.enable_realtime('products');
+SELECT slb.enable_realtime('categories');
 COMMIT;

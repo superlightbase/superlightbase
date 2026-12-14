@@ -23,7 +23,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.6.0"
+const Version = "0.6.1"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -62,7 +62,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 	cancel()
 	store.StartBackups(ctx, pg, cfg.Port)
-	srv := &http.Server{Handler: routes(ctx, db, sessions, store), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: routes(ctx, db, sessions, store, pg), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	slog.Info("Core siap", "version", Version, "address", listener.Addr().String(), "migrations_applied", applied)
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
@@ -84,7 +84,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 }
 
-func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *storage.Store) http.Handler {
+func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *storage.Store, pg *pgx.ConnConfig) http.Handler {
 	router := chi.NewRouter()
 	logs := new(requestLog)
 	router.Use(logs.observe)
@@ -95,7 +95,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 	store.MountApp(router, sessions.AppAccess)
 	sessions.Mount(router)
 	api.Mount(router, db, sessions)
-	realtime := api.MountRealtime(ctx, router, db, sessions)
+	realtime := api.MountRealtime(ctx, router, db, sessions, pg)
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
