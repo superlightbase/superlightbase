@@ -1,3 +1,4 @@
+import Migrations, { Preview } from "./Migrations";
 import React, { useState } from "react";
 import {
   Table2,
@@ -47,7 +48,7 @@ function labels(table) {
   );
 }
 
-function Form({ tables, existing, close, busy, error, save, reset }) {
+function Form({ tables, existing, close, busy, error, save, reset, validate }) {
   const adding = !!existing;
   const [name, rename] = useState(existing?.name || ""),
     [access, grant] = useState("private"),
@@ -116,8 +117,8 @@ function Form({ tables, existing, close, busy, error, save, reset }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (busy || problem) return;
-          if (review) save(draft, adding);
-          else preview(true);
+          if (review) save({ ...draft, plan: review.plan }, adding);
+          else validate(draft, adding, preview);
         }}
       >
         {review ? (
@@ -131,22 +132,7 @@ function Form({ tables, existing, close, busy, error, save, reset }) {
                   )
                 : accessLabels[access]}
             </p>
-            {columns.map((c) => (
-              <div className="spec" key={c.name}>
-                <b>{c.name}</b>
-                <code>{c.type}</code>
-                <small>
-                  {[
-                    c.primary && "PK",
-                    c.auto && "Auto",
-                    c.nullable ? "NULL" : "NOT NULL",
-                    c.reference && "→ " + c.reference,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </small>
-              </div>
-            ))}
+            <Preview plan={review} busy={busy} />
             {!adding && (
               <p>
                 {access === "private"
@@ -370,7 +356,11 @@ function Form({ tables, existing, close, busy, error, save, reset }) {
             className="primary"
             disabled={busy || !!problem}
           >
-            {review ? action : t("Tinjau", "Review")}
+            {busy
+              ? t("Memproses…", "Processing…")
+              : review
+                ? t("Backup dan terapkan", "Back up and apply")
+                : t("Tinjau", "Review")}
             <ArrowRight />
           </button>
         </footer>
@@ -380,6 +370,7 @@ function Form({ tables, existing, close, busy, error, save, reset }) {
 }
 
 export default function Schema({
+  migrations,
   manager,
   controls,
   busy,
@@ -408,161 +399,198 @@ export default function Schema({
     report("");
     edit(mode);
   }
+  function validate(draft, adding, preview) {
+    perform(async (valid) => {
+      const { data } = await api(
+        "schema/preview",
+        adding ? "PATCH" : "POST",
+        draft,
+      );
+      if (valid()) preview(data);
+    });
+  }
   function save(draft, adding) {
     perform(async (valid) => {
-      await api("schema", adding ? "PATCH" : "POST", draft);
+      const { data } = await api("schema", adding ? "PATCH" : "POST", draft);
       if (!valid()) return;
       edit(null);
       select(draft.table);
       refresh();
       notify(
-        adding
+        (adding
           ? t("Kolom ditambahkan.", "Column added.")
-          : t("Tabel dibuat.", "Table created."),
+          : t("Tabel dibuat.", "Table created.")) +
+          " Backup " +
+          data.backup,
       );
       await reload(valid);
     });
   }
   return (
     <div className="schema">
-      <section className="card">
-        <header>
-          <h2>slb_api</h2>
-          {controls}
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => open("new")}
-          >
-            <Plus />
-            {newTable}
-          </button>
-        </header>
-        {notice && <p role="status">{notice}</p>}
-        {!modal && error && <p role="alert">{error}</p>}
-        {!table ? (
-          <p className="blank">
-            {t(
-              "Belum ada tabel yang bisa dikelola.",
-              "No manageable tables yet.",
-            )}
-          </p>
-        ) : (
-          <>
-            <div className="erd-switch">
-              <button aria-pressed={diagram} onClick={() => setDiagram(true)}>
-                <Workflow />
-                Diagram ERD
-              </button>
-              <button aria-pressed={!diagram} onClick={() => setDiagram(false)}>
-                <Table2 />
-                {t("Struktur", "Structure")}
-              </button>
-            </div>
-            <Diagram
-              key={JSON.stringify(
-                tables.map((t) => [t.name, t.columns.length]),
+      {migrations ? (
+        <Migrations
+          {...{
+            manager,
+            controls,
+            busy,
+            error,
+            notice,
+            open,
+            perform,
+            api,
+            notify,
+            report,
+            refresh,
+            reload,
+          }}
+          editing={!!modal}
+        />
+      ) : (
+        <section className="card">
+          <header>
+            <h2>slb_api</h2>
+            {controls}
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => open("new")}
+            >
+              <Plus />
+              {newTable}
+            </button>
+          </header>
+          {notice && <p role="status">{notice}</p>}
+          {!modal && error && <p role="alert">{error}</p>}
+          {!table ? (
+            <p className="blank">
+              {t(
+                "Belum ada tabel yang bisa dikelola.",
+                "No manageable tables yet.",
               )}
-              tables={tables}
-              links={manager.links}
-              selected={table.name}
-              select={select}
-              visible={diagram}
-              inspect={(name) => {
-                select(name);
-                setDiagram(false);
-              }}
-            />
-            {!diagram && (
-              <div className="catalog">
-                <nav aria-label={t("Daftar tabel", "Tables")}>
-                  {tables.map((x) => (
-                    <button
-                      key={x.name}
-                      aria-current={x === table ? "true" : undefined}
-                      onClick={() => {
-                        select(x.name);
-                        notify("");
-                        report("");
-                      }}
-                    >
-                      <Table2 />
-                      {x.name}
-                      <ChevronRight />
-                    </button>
-                  ))}
-                </nav>
-                <select
-                  className="pick-table"
-                  aria-label={t("Pilih tabel", "Select table")}
-                  value={table.name}
-                  onChange={(e) => {
-                    select(e.target.value);
-                    notify("");
-                    report("");
-                  }}
+            </p>
+          ) : (
+            <>
+              <div className="erd-switch">
+                <button aria-pressed={diagram} onClick={() => setDiagram(true)}>
+                  <Workflow />
+                  Diagram ERD
+                </button>
+                <button
+                  aria-pressed={!diagram}
+                  onClick={() => setDiagram(false)}
                 >
-                  {tables.map((x) => (
-                    <option key={x.name}>{x.name}</option>
-                  ))}
-                </select>
-                <div className="structure">
-                  <header>
-                    <div>
-                      <h2>{table.name}</h2>
-                      <p>{labels(table)}</p>
-                    </div>
-                    <button
-                      className="outline"
-                      disabled={busy}
-                      onClick={() => open(table)}
-                    >
-                      <Plus />
-                      {newField}
-                    </button>
-                  </header>
-                  <div className="scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t("Kolom", "Column")}</th>
-                          <th>{t("Tipe", "Type")}</th>
-                          <th>{t("Aturan", "Constraints")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {table.columns.map((c) => (
-                          <tr key={c.name}>
-                            <td>
-                              <b>{c.name}</b>
-                              {c.reference && (
-                                <span>
-                                  <Link2 />
-                                  {c.reference}
-                                </span>
-                              )}
-                            </td>
-                            <td>{c.type}</td>
-                            <td>
-                              {c.primary && (
-                                <span>
-                                  <KeyRound /> PK
-                                </span>
-                              )}
-                              {c.auto && <small>Auto</small>}
-                              <small>{c.nullable ? "NULL" : "NOT NULL"}</small>
-                            </td>
+                  <Table2 />
+                  {t("Struktur", "Structure")}
+                </button>
+              </div>
+              <Diagram
+                key={JSON.stringify(
+                  tables.map((t) => [t.name, t.columns.length]),
+                )}
+                tables={tables}
+                links={manager.links}
+                selected={table.name}
+                select={select}
+                visible={diagram}
+                inspect={(name) => {
+                  select(name);
+                  setDiagram(false);
+                }}
+              />
+              {!diagram && (
+                <div className="catalog">
+                  <nav aria-label={t("Daftar tabel", "Tables")}>
+                    {tables.map((x) => (
+                      <button
+                        key={x.name}
+                        aria-current={x === table ? "true" : undefined}
+                        onClick={() => {
+                          select(x.name);
+                          notify("");
+                          report("");
+                        }}
+                      >
+                        <Table2 />
+                        {x.name}
+                        <ChevronRight />
+                      </button>
+                    ))}
+                  </nav>
+                  <select
+                    className="pick-table"
+                    aria-label={t("Pilih tabel", "Select table")}
+                    value={table.name}
+                    onChange={(e) => {
+                      select(e.target.value);
+                      notify("");
+                      report("");
+                    }}
+                  >
+                    {tables.map((x) => (
+                      <option key={x.name}>{x.name}</option>
+                    ))}
+                  </select>
+                  <div className="structure">
+                    <header>
+                      <div>
+                        <h2>{table.name}</h2>
+                        <p>{labels(table)}</p>
+                      </div>
+                      <button
+                        className="outline"
+                        disabled={busy}
+                        onClick={() => open(table)}
+                      >
+                        <Plus />
+                        {newField}
+                      </button>
+                    </header>
+                    <div className="scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t("Kolom", "Column")}</th>
+                            <th>{t("Tipe", "Type")}</th>
+                            <th>{t("Aturan", "Constraints")}</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {table.columns.map((c) => (
+                            <tr key={c.name}>
+                              <td>
+                                <b>{c.name}</b>
+                                {c.reference && (
+                                  <span>
+                                    <Link2 />
+                                    {c.reference}
+                                  </span>
+                                )}
+                              </td>
+                              <td>{c.type}</td>
+                              <td>
+                                {c.primary && (
+                                  <span>
+                                    <KeyRound /> PK
+                                  </span>
+                                )}
+                                {c.auto && <small>Auto</small>}
+                                <small>
+                                  {c.nullable ? "NULL" : "NOT NULL"}
+                                </small>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+              )}
+            </>
+          )}
+        </section>
+      )}
       {modal && (
         <Form
           tables={tables}
@@ -571,6 +599,7 @@ export default function Schema({
           busy={busy}
           error={error}
           save={save}
+          validate={validate}
           reset={() => report("")}
         />
       )}

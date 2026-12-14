@@ -151,6 +151,7 @@ export default function Admin({
   info,
   refresh,
   refreshRef,
+  migrations = false,
   schema = false,
   logs = false,
   storage = false,
@@ -477,6 +478,7 @@ export default function Admin({
           />
         ) : (
           <Schema
+            migrations={migrations}
             {...{
               manager,
               controls,

@@ -81,7 +81,11 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 					reply(w, nil, unauthorized)
 					return
 				}
-				ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+				timeout := 6 * time.Second
+				if r.Method != "GET" && (r.URL.Path == "/studio/admin/schema" || r.URL.Path == "/studio/admin/schema/rollback") {
+					timeout = 2 * time.Minute
+				}
+				ctx, cancel := context.WithTimeout(r.Context(), timeout)
 				defer cancel()
 				digest := sha256.Sum256([]byte(token))
 				var ttl int
@@ -93,6 +97,20 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 				if err != nil {
 					reply(w, nil, err)
 					return
+				}
+				if timeout > 10*time.Second {
+					if ttl < 2 {
+						reply(w, nil, unauthorized)
+						return
+					}
+					deadline := time.Now().Add(min(timeout, time.Duration(ttl-1)*time.Second))
+					if err := http.NewResponseController(w).SetWriteDeadline(deadline.Add(3 * time.Second)); err != nil {
+						reply(w, nil, err)
+						return
+					}
+					var stop context.CancelFunc
+					ctx, stop = context.WithDeadline(ctx, deadline)
+					defer stop()
 				}
 				w.Header().Set("X-Admin-TTL", strconv.Itoa(ttl))
 				s.audit(w, r.WithContext(ctx), next, digest)
@@ -109,7 +127,7 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 		r.Delete("/agents/{agent}", s.revokeAgent)
 		r.Get("/security", s.accessOverview)
 		r.Post("/security/keys/{action}", s.changeKey)
-		schema.Mount(r, s.db)
+		schema.Mount(r, s.db, store.MigrationBackup)
 		store.MountAdmin(r)
 		r.Get("/logs", logs)
 		r.Delete("/token", func(w http.ResponseWriter, r *http.Request) {

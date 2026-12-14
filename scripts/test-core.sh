@@ -108,6 +108,7 @@ python3 "$root/scripts/test-auth.py" "$1" "$2"
 python3 "$root/scripts/test-admin.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-storage.py" "$1" "$2" "$binary"
 python3 "$root/scripts/test-backups.py" "$1" "$binary"
+python3 "$root/scripts/test-migrations.py" "$1" "$2" "$binary"
 "$client" "$1" "$2" "$binary" "$first"
 if [ "${SLB_TEST_SDK:-}" = 1 ]; then
     node "$root/packages/sdk/test/integration.mjs" "$1" "$2" "$binary"

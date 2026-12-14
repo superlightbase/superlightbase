@@ -10,6 +10,12 @@ Studio #agents issues read-only managed credentials. Core 0.9.3 supports 1–8 e
 
 In classic mode the operator sets --allow products:id,name,stock and injects SLB_MCP_ACCESS_TOKEN into the process for records. For list_buckets and list_webhooks the operator can inject a short-lived SLB_MCP_ADMIN_TOKEN. Never request these in chat. Do not expand permissions automatically. Default audit metadata goes to ~/.local/state/superlightbase/mcp.jsonl. For setup see the Core README.
 
+## Studio migrations (Core 0.9.4+)
+
+Use Studio #migrations for application schema history and read-only Goose version history. Compare the affected table before and after a structured create-table or add-column preview. POST or PATCH /studio/admin/schema/preview validates in a rolled-back transaction. Only apply an authorized draft by sending the same method and body with the returned plan to /studio/admin/schema. Core checks the schema again and requires a verified encrypted local backup before committing. This needs local PostgreSQL tools and Storage access. On conflict, inspect the new schema and review again. Never substitute raw SQL to bypass these checks.
+
+Exported forward SQL wraps DDL in a transaction. Review privileges and prerequisites, and arrange a destination backup separately. Do not put these files in the embedded Core migrations directory. Only the latest eligible nullable column addition supports rollback. Check external application dependencies too. Rollback permanently removes the column and requires explicit authorization. Never print administrator credentials.
+
 ## Schema and authorization
 
 Add a numbered Goose migration for platform schema. Application tables live under slb_api, need a primary key and explicit grants. Check scripts/enable-api.sql and examples/notes.sql for roles, RLS and slb.uid(). Verify isolation with separate identities. Never grant API roles access to slb_auth. Admin endpoints use a short-lived Studio token. Keep tokens in memory and out of command output.

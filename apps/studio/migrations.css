@@ -1,0 +1,143 @@
+.migrationPage,
+.migrationPreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.migrationPage .card {
+  padding: 20px;
+}
+.migrationPage .card header,
+.migrationTools,
+.migrationRow,
+.migrationPage h2,
+.migrationSQL > div,
+.migrationValid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.migrationPage .card header {
+  padding: 0;
+}
+.migrationPage h2,
+.migrationSQL b,
+.migrationRow > div,
+.migrationRow > code {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.migrationPage h2 svg,
+.migrationValid svg {
+  color: var(--blue);
+}
+.migrationPage :is(p, time),
+.migrationPreview p {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  margin: 7px 0;
+}
+.migrationPage p[role="alert"] {
+  color: #ad2137;
+  background: #ffedef;
+  padding: 12px;
+  border-radius: 10px;
+}
+.migrationTools {
+  margin-top: 18px;
+}
+.migrationTools select {
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+.migrationPage :is(button, select),
+.migrationSQL button,
+.migrationPage summary {
+  min-height: 44px;
+}
+.migrationRow {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  gap: 6px 16px;
+}
+.migrationRow strong {
+  font-size: 15px;
+  letter-spacing: normal;
+}
+.migrationRow details {
+  width: 100%;
+}
+.migrationRow summary {
+  color: var(--blue);
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 14px;
+}
+.migrationDiff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.migrationDiff > div,
+.migrationSQL pre {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.migrationDiff code {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.migrationDiff .delta {
+  color: var(--blue);
+  font-weight: 650;
+}
+.migrationSQL pre {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.6;
+  max-height: 260px;
+  overflow: auto;
+}
+.migrationPage .danger {
+  background: #a31c34;
+  color: white;
+}
+.migrationValid {
+  font-size: 14px;
+  font-weight: 600;
+}
+.migrationPage :focus-visible,
+.migrationSQL :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .migrationPage .card {
+    padding: 14px;
+  }
+  .migrationDiff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .migrationTools select {
+    margin-left: 0;
+    width: 100%;
+  }
+  .migrationPage h2 {
+    width: 100%;
+  }
+  .schema dialog footer {
+    flex-wrap: wrap;
+  }
+  .migrationPage .card header {
+    justify-content: flex-start;
+  }
+}

@@ -104,7 +104,7 @@ func (m *backups) tick(now time.Time) {
 // Called with mu held. Jobs belong to Core, not the short admin HTTP request.
 func (m *backups) start(j job) {
 	if j.Action == "create" {
-		j.ID = time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text()[:12]
+		j.ID = archiveName()
 	}
 	j.Running = true
 	m.task = j
@@ -218,4 +218,27 @@ func (m *backups) mount(r chi.Router) {
 		}
 		send(w, 200, m.daily)
 	})
+}
+
+// MigrationBackup returns only after a local encrypted archive passes the
+// same integrity checks as a manual verification. Both jobs use the shared
+// PostgreSQL backup lock. A conflict aborts the migration.
+func (s *Store) MigrationBackup(ctx context.Context) (string, error) {
+	m := s.backups
+	if m == nil {
+		return "", errors.New("backup unavailable")
+	}
+	if err := os.MkdirAll(m.dir, 0700); err != nil {
+		return "", err
+	}
+	id := archiveName()
+	for _, action := range []string{"create", "verify"} {
+		if _, err := m.run(ctx, job{Action: action, ID: id}); err != nil {
+			return "", err
+		}
+	}
+	return id, nil
+}
+func archiveName() string {
+	return time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text()[:12]
 }

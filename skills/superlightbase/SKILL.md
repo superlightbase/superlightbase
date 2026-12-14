@@ -1,6 +1,6 @@
 ---
 name: superlightbase
-description: Integrate or maintain Superlightbase Core, Studio and the @superlightbase/sdk client. Use for Superlightbase schema and REST queries, read-only MCP tools, RLS, RPC, Auth and MFA, Storage and S3, Realtime, signed database webhooks, local testing and ARM64 builds. Does not apply to unrelated PostgreSQL or Supabase projects.
+description: Integrate or maintain Superlightbase Core, Studio and the @superlightbase/sdk client. Use for Superlightbase schema migrations and REST queries, read-only MCP tools, RLS, RPC, Auth and MFA, Storage and S3, Realtime, signed database webhooks, local testing and ARM64 builds. Does not apply to unrelated PostgreSQL or Supabase projects.
 ---
 
 # Superlightbase

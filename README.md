@@ -98,7 +98,7 @@ Contoh argumen `query_records` adalah `{"table":"products","equal":{"stock":"1"}
 Audit panggilan alat tersimpan di `~/.local/state/superlightbase/mcp.jsonl` (0600), dapat diubah dengan `--audit-file`. Setiap entri berisi waktu UTC, nama alat dan hasil. Jika penulisan audit gagal, hasil alat ditahan. Jalankan `sh scripts/test-core.sh` setelah build untuk menguji protokol, izin, RLS dan audit pada klaster sementara.
 
 
-## Core Go 0.9.3
+## Core Go 0.9.4
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -240,15 +240,27 @@ Buka [Log Explorer](http://127.0.0.1:8090/#logs) dan masukkan token dari `./bin/
 - Log memuat ID entri, waktu, metode, pola rute, status dan durasi dalam mikrodetik. Nilai parameter, nama tabel dinamis, header, isi permintaan dan respons, SQL serta pesan galat internal tidak disimpan. Detail memberi arti status HTTP dan saran pemeriksaan umum.
 - GET /studio/admin/logs mengembalikan entries, capacity dan reset. Gunakan after dengan ID terbaru untuk mengambil perubahan. Jika ID sudah keluar dari riwayat, reset bernilai true dan klien perlu mengganti daftar lokal.
 
+### Migrasi database 0.9.4
+
+Buka [Migrasi](http://127.0.0.1:8090/#migrations) dengan token admin Studio. **Riwayat Studio** menampilkan 100 perubahan aplikasi terakhir yang berhasil melalui Studio atau API skema sejak 0.9.4, termasuk SQL, waktu, sidik token admin dan ID backup. **Migrasi Core** menampilkan versi Goose yang diterapkan saat server mulai. Perubahan SQL manual di luar Studio tidak tercatat di riwayat aplikasi.
+
+1. Pilih **Buat tabel** atau pilih tabel tujuan dan **Tambah kolom**. **Tinjau** menguji SQL yang dibentuk Core di dalam transaksi PostgreSQL yang dibatalkan. Bandingkan kolom tabel sebelum dan sesudah perubahan. Pratinjau penambahan kolom memerlukan kunci eksklusif sementara.
+2. **Ekspor SQL** mengunduh skrip transaksi PostgreSQL untuk perubahan maju dari pratinjau atau riwayat. Periksa perbedaan izin, role, fungsi dan skema di tujuan, buat backup tujuan lalu jalankan dengan `psql -X -v ON_ERROR_STOP=1 -f nama.sql` di database yang sesuai. Skrip ini tidak menyertakan data, backup atau jurnal Studio. Simpan terpisah dari migrasi Goose bawaan Core.
+3. **Backup dan terapkan** memvalidasi ulang rencana, membuat dan memverifikasi arsip lokal terenkripsi, kemudian memeriksa ulang skema sebelum menyimpan DDL dan riwayat dalam satu transaksi. Jika skema berubah, muat ulang lalu tinjau kembali. Core memerlukan PostgreSQL lokal, `pg_dump`, `pg_restore`, ruang disk dan akses ke berkas Storage. Operasi dibatasi dua menit atau sisa masa berlaku token admin. Jika backup gagal, perubahan tidak diterapkan. Arsip yang sudah berhasil dibuat tetap ada meskipun penerapan dibatalkan. Periksa ruang disk dan simpan `backup.key` secara terpisah.
+4. **Tinjau rollback** hanya tersedia untuk perubahan Studio paling akhir berupa penambahan kolom tanpa relasi pada tabel tanpa RLS. Core memeriksa kembali identitas tabel, struktur, dependensi PostgreSQL, cakupan agen, webhook dan isi kolom. Jika ada nilai selain NULL, tindakan ditolak. Tinjau juga kode aplikasi eksternal yang bergantung pada kolom itu. Ketik `ROLLBACK` untuk mengonfirmasi. Core membuat backup baru sebelum menghapus kolom dengan `RESTRICT`. Pembuatan tabel, penghapusan sebelumnya dan migrasi Core tidak dapat dibatalkan dari Studio.
+
+API admin menggunakan `/studio/admin/schema`. GET mengembalikan `tables`, `links`, `history` dan `core`. Untuk pratinjau gunakan POST (buat tabel) atau PATCH (tambah kolom) ke `/schema/preview` di bawah `/studio/admin`. Kirim objek yang sama beserta nilai `plan` hasil pratinjau ke `/schema` dengan metode yang sama. Klien lama tanpa `plan` tetap melalui validasi dan backup, tanpa perbandingan ke pratinjau pengguna. Untuk rollback, POST `{"id":42}` ke `/schema/rollback/preview` lalu POST `id`, `plan` dan `confirm` bernilai `ROLLBACK` ke `/schema/rollback`. Endpoint hanya menerima isian terstruktur.
+
+
 ### Pengelola skema
 
-Buka [Skema](http://127.0.0.1:8090/#schema) dan masukkan token dari `./bin/slb admin-token`. Pengelola ini menampilkan tabel biasa milik role database Core dalam slb_api. Tabel partisi dan pewarisan tidak didukung. Setiap perubahan diterapkan langsung ke database yang sedang terhubung dalam satu transaksi PostgreSQL. Studio tidak menulis berkas migrasi proyek.
+Buka [Skema](http://127.0.0.1:8090/#schema) dan masukkan token dari `./bin/slb admin-token`. Pengelola ini menampilkan tabel biasa milik role database Core dalam slb_api. Tabel partisi dan pewarisan tidak didukung. Studio memakai alur pratinjau dan backup yang sama dengan menu Migrasi.
 
 1. Pilih **Buat tabel** dan isi nama menggunakan huruf kecil, angka dan garis bawah. Panjang maksimal 63 karakter. Karakter pertama tidak boleh angka.
 2. Pilih satu primary key dan hingga 24 kolom saat membuat tabel. Tipe tersedia meliputi text, integer, bigint, numeric, boolean, date, timestamp with time zone dan uuid. PK integer dan bigint mendukung identity. PK uuid mendukung nilai awal gen_random_uuid().
 3. Pilih **Privat** untuk membuat tabel tanpa izin API. Akses aplikasi baca memberi SELECT kepada slb_api_user. Baca dan tulis menambahkan INSERT, UPDATE dan DELETE untuk semua baris. Siapkan role dengan scripts/enable-api.sql sebelum memakai akses aplikasi. Studio tidak membuat kebijakan RLS, memberi akses JWT atau mengubah izin tabel lama.
 4. Pilih foreign key untuk merujuk primary key tunggal bertipe sama. Target dengan RLS tidak ditawarkan. Tabel yang dapat diakses aplikasi hanya boleh merujuk target yang dapat dibaca aplikasi. Penambahan relasi pada tabel yang juga memberi izin ke role lain tidak didukung.
-5. Pilih **Tinjau** lalu konfirmasi. **Tambah kolom** pada tabel yang sudah ada menambahkan satu kolom nullable tanpa nilai awal. Baris lama mendapat NULL untuk kolom ini. Penghapusan, penggantian nama dan perubahan tipe tidak tersedia.
+5. Pilih **Tinjau** lalu konfirmasi. **Tambah kolom** pada tabel yang sudah ada menambahkan satu kolom nullable tanpa nilai awal. Baris lama mendapat NULL untuk kolom ini. Penggantian nama dan perubahan tipe tidak tersedia. Lihat menu Migrasi untuk rollback terbatas.
 
 Endpoint lokal /studio/admin/schema menerima Bearer token admin. GET membaca struktur, POST membuat tabel dan PATCH menambahkan kolom. Perintah DDL dibentuk dari isian terstruktur dengan tipe yang diizinkan server. Jika izin bawaan PostgreSQL mengekspos tabel baru kepada role lain, pembuatan tabel dibatalkan.
 

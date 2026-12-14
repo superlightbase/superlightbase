@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
+	"strconv"
+	"strings"
 )
 
 //go:embed *.sql
@@ -26,4 +28,17 @@ func Apply(ctx context.Context, db *sql.DB) (int, error) {
 		return 0, fmt.Errorf("migrasi Core: %w", err)
 	}
 	return len(results), nil
+}
+
+// Names identifies the embedded Core migrations without exposing script bodies.
+func Names() map[int64]string {
+	names := map[int64]string{}
+	entries, _ := files.ReadDir(".")
+	for _, e := range entries {
+		prefix, part, ok := strings.Cut(e.Name(), "_")
+		if v, err := strconv.ParseInt(prefix, 10, 64); ok && err == nil {
+			names[v] = strings.TrimSuffix(part, ".sql")
+		}
+	}
+	return names
 }

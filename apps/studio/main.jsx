@@ -35,6 +35,7 @@ import {
   Plug,
   Terminal,
   ScrollText,
+  History,
   Workflow as SchemaIcon,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
@@ -54,6 +55,7 @@ const pages = {
   home: [t("Ringkasan", "Overview"), LayoutDashboard],
   tables: [t("Tabel", "Tables"), Table2],
   schema: [t("Skema", "Schema"), SchemaIcon],
+  migrations: [t("Migrasi", "Migrations"), History],
   sql: [t("Editor SQL", "SQL Editor"), Terminal],
   auth: [t("Autentikasi", "Authentication"), Users],
   metrics: [t("Metrik", "Metrics"), Activity],
@@ -324,7 +326,7 @@ function App() {
         <nav>
           {Object.entries(pages).map(([k, [label, Icon]], i) => (
             <React.Fragment key={k}>
-              {(i === 0 || i === 5) && (
+              {(i === 0 || k === "metrics") && (
                 <h3>{i ? t("Peralatan", "Tools") : t("Proyek", "Project")}</h3>
               )}
               <a
@@ -469,6 +471,7 @@ function App() {
               )}
               {(page === "auth" ||
                 page === "schema" ||
+                page === "migrations" ||
                 page === "logs" ||
                 page === "agents" ||
                 page === "webhooks" ||
@@ -477,7 +480,8 @@ function App() {
                 page === "storage") && (
                 <Admin
                   key={page}
-                  schema={page === "schema"}
+                  schema={page === "schema" || page === "migrations"}
+                  migrations={page === "migrations"}
                   logs={page === "logs"}
                   storage={page === "storage"}
                   agents={page === "agents"}

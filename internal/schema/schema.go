@@ -88,7 +88,6 @@ func quote(name string) string { return pgx.Identifier{name}.Sanitize() }
 
 var invalid = errors.New("invalid schema change")
 var conflict = errors.New("duplicate table or column")
-var permissions = errors.New("unexpected grants")
 
 func reference(list []table, field Column, exposed bool) (string, error) {
 	parent, col, ok := strings.Cut(field.Reference, ".")
@@ -200,50 +199,6 @@ func statement(req change, list []table, add bool) (string, error) {
 	return "CREATE TABLE " + name + " (" + strings.Join(fields, ",") + ")", nil
 }
 
-func apply(ctx context.Context, tx *sql.Tx, req change, add bool) error {
-	if !ident.MatchString(req.Table) {
-		return invalid
-	}
-	if add {
-		if _, err := tx.ExecContext(ctx, "LOCK TABLE ONLY slb_api."+quote(req.Table)+" IN ACCESS EXCLUSIVE MODE"); err != nil {
-			return err
-		}
-	}
-	list, err := catalog(ctx, tx)
-	if err != nil {
-		return err
-	}
-	stmt, err := statement(req, list, add)
-	if err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, stmt); err != nil || add {
-		return err
-	}
-	// Refuse implicit grants from customized ALTER DEFAULT PRIVILEGES.
-	var shared bool
-	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) acl
- WHERE c.relnamespace='slb_api'::regnamespace AND c.relname=$1 AND acl.grantee<>c.relowner)`, req.Table).Scan(&shared)
-	if err != nil {
-		return err
-	}
-	if shared {
-		return permissions
-	}
-	if req.Access == "private" {
-		return nil
-	}
-	if _, err = tx.ExecContext(ctx, "SELECT slb.enable_realtime($1)", req.Table); err != nil {
-		return err
-	}
-	grant := "SELECT"
-	if req.Access == "write" {
-		grant += ", INSERT, UPDATE, DELETE"
-	}
-	_, err = tx.ExecContext(ctx, "GRANT "+grant+" ON slb_api."+quote(req.Table)+" TO slb_api_user")
-	return err
-}
-
 func send(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -259,7 +214,13 @@ func failure(w http.ResponseWriter, err error) {
 		status, msg = 409, "Nama tabel atau kolom sudah digunakan."
 	case errors.Is(err, invalid) || pg != nil && (pg.Code == "42P01" || pg.Code == "42703" || pg.Code == "42804"):
 		status, msg = 400, "Periksa nama, tipe kolom, primary key dan relasi."
-	case errors.Is(err, permissions):
+	case errors.Is(err, stale):
+		status, msg = 409, "Skema atau riwayat berubah. Tinjau ulang migrasi."
+	case errors.Is(err, unsafeRollback) || pg != nil && pg.Code == "2BP01":
+		status, msg = 409, "Rollback ditolak. Periksa data, dependensi dan riwayat kolom."
+	case errors.Is(err, backupFailed):
+		status, msg = 503, "Backup lokal atau verifikasi gagal. Skema tidak diubah."
+	case pg != nil && pg.Code == "SL001":
 		status, msg = 409, "Hak akses bawaan tidak sesuai. Tabel tidak dibuat."
 	case pg != nil && pg.Code == "55P03":
 		status, msg = 409, "Tabel sedang digunakan. Coba lagi."
@@ -268,25 +229,10 @@ func failure(w http.ResponseWriter, err error) {
 }
 
 // Mount must be called under the Studio admin token middleware.
-func Mount(r chi.Router, db *sql.DB) {
-	handler := func(w http.ResponseWriter, r *http.Request) {
+func Mount(r chi.Router, db *sql.DB, backup func(context.Context) (string, error)) {
+	r.Get("/schema", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
-		read := r.Method == "GET"
-		var req change
-		if !read {
-			kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
-			dec.DisallowUnknownFields()
-			if kind != "application/json" || dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF {
-				failure(w, invalid)
-				return
-			}
-		}
-		opts := &sql.TxOptions{ReadOnly: read}
-		if read {
-			opts.Isolation = sql.LevelRepeatableRead
-		}
-		tx, err := db.BeginTx(ctx, opts)
+		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 		if err != nil {
 			failure(w, err)
 			return
@@ -296,35 +242,47 @@ func Mount(r chi.Router, db *sql.DB) {
 			failure(w, err)
 			return
 		}
-		if _, err = tx.ExecContext(ctx, "SET LOCAL lock_timeout='1500ms'"); err != nil {
-			failure(w, err)
-			return
-		}
-		if read {
-			list, err := catalog(ctx, tx)
-			if err != nil {
-				failure(w, err)
-				return
-			}
-			links, err := relations(ctx, tx, list)
-			if err != nil {
-				failure(w, err)
-				return
-			}
-			send(w, 200, map[string]any{"tables": list, "links": links})
-			return
-		}
-		err = apply(ctx, tx, req, r.Method == "PATCH")
-		if err == nil {
-			err = tx.Commit()
-		}
+		list, err := catalog(ctx, tx)
 		if err != nil {
 			failure(w, err)
 			return
 		}
-		send(w, 200, map[string]string{"table": req.Table})
+		links, err := relations(ctx, tx, list)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		history, core, err := history(ctx, tx)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		send(w, 200, map[string]any{"tables": list, "links": links, "history": history, "core": core})
+	})
+	handler := func(preview, rollback bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			var req migrationRequest
+			kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+			dec.DisallowUnknownFields()
+			if kind != "application/json" || dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF ||
+				(rollback && (req.ID <= 0 || req.Table != "" || len(req.Columns) > 0 || req.Access != "" || (!preview && req.Confirm != "ROLLBACK"))) ||
+				(!rollback && (req.ID != 0 || req.Confirm != "")) {
+				failure(w, invalid)
+				return
+			}
+			result, err := migrate(r, db, req, preview, backup)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			send(w, 200, result)
+		}
 	}
-	r.Get("/schema", handler)
-	r.Post("/schema", handler)
-	r.Patch("/schema", handler)
+	for _, method := range []string{"POST", "PATCH"} {
+		r.Method(method, "/schema", handler(false, false))
+		r.Method(method, "/schema/preview", handler(true, false))
+	}
+	r.Post("/schema/rollback/preview", handler(true, true))
+	r.Post("/schema/rollback", handler(false, true))
 }
