@@ -50,3 +50,62 @@
 .agentPage .hookRow time {
   font-variant-numeric: tabular-nums;
 }
+.agentUsage,
+.scopeList {
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 12px;
+  margin: 14px 0;
+  min-width: 0;
+}
+.scopeList {
+  margin: 0;
+}
+.scopeList button {
+  width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+.agentPage .agentUsage p {
+  margin: 4px 0;
+}
+.agentBars {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  height: 92px;
+  gap: clamp(2px, 0.6vw, 10px);
+  margin: 14px 0 6px;
+}
+.agentBars div {
+  display: flex;
+  align-items: end;
+  border-bottom: 2px solid var(--border);
+}
+.agentBars i {
+  display: block;
+  background: var(--blue);
+  border-radius: 4px 4px 0 0;
+  width: 100%;
+}
+.agentAxis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--dim);
+  font-size: 12px;
+}
+.agentUsage summary {
+  font-size: 13px;
+  cursor: pointer;
+  padding: 14px 0;
+  min-height: 44px;
+}
+.agentUsage details[open] {
+  max-height: 210px;
+  overflow: auto;
+}
+.agentPage dialog form {
+  min-width: 0;
+}

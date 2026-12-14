@@ -52,15 +52,21 @@ Tab **Tipe skema** menghasilkan tipe baris untuk semua tabel API yang terlihat d
 
 API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kali menjalankan kueri. Hasil dapat memuat data pribadi. Klik **Bersihkan** untuk menghapusnya dari layar. Kuota API dan aturan RLS tetap berlaku.
 
-## Agen AI 0.9.2
+## Agen AI 0.9.3
 
 Buka [Agen AI](http://127.0.0.1:8090/#agents) dan gunakan token admin 15 menit yang diterbitkan dengan `./bin/slb admin-token` di folder proyek.
 
-1. Pilih **Buat agen**, masukkan nama, pilih satu tabel dan 1–40 kolom. Tabel harus memiliki primary key dan izin SELECT eksplisit untuk `slb_api_user`. Agen memakai peran aplikasi tanpa identitas pengguna. Pastikan kebijakan RLS untuk peran ini sesuai. Gunakan JWT pengguna untuk tabel pribadi.
-2. Pilih kuota 1–600 permintaan data per menit. Kuota memakai jendela tetap 60 detik per token, dibagi antarproses Core melalui PostgreSQL. Permintaan dengan cakupan yang salah ikut dihitung. Batas setiap kueri 25 baris dan offset 10000. Filter hanya mendukung kesamaan pada kolom yang dipilih.
+1. Pilih **Buat agen**, masukkan nama, pilih 1–8 tabel dan 1–40 kolom per tabel. Tabel harus memiliki primary key dan izin SELECT eksplisit untuk `slb_api_user`. Agen memakai peran aplikasi tanpa identitas pengguna. Pastikan kebijakan RLS untuk peran ini sesuai. Gunakan JWT pengguna untuk tabel pribadi.
+2. Pilih masa berlaku 1–365 hari (bawaan 30 hari) dan kuota bersama 1–600 permintaan per menit untuk semua tabel agen. Kuota memakai jendela tetap 60 detik per token, dibagi antarproses Core melalui PostgreSQL. Permintaan dengan cakupan yang salah ikut dihitung. Batas setiap kueri 25 baris dan offset 10000. Filter hanya mendukung kesamaan pada kolom yang dipilih.
 3. Simpan token saat diterbitkan. Database hanya menyimpan hash SHA-256 token. Gunakan pengelola rahasia untuk menyuntikkan `SLB_MCP_AGENT_TOKEN` atau simpan token sebagai satu baris di berkas privat (0600) di luar repositori dan gunakan `slb mcp --agent-token-file /absolute/path/agent.token`. Pilih satu metode. Jangan menempelkan token ke percakapan, perintah terminal atau konfigurasi bersama.
 4. Di **Koneksi MCP**, pilih Codex, Claude Code atau Cursor. Sesuaikan jalur biner dan berkas token lalu gabungkan contoh ke konfigurasi klien. Jika server `superlightbase` sudah ada, perbarui entri yang sama. Mulai ulang klien. Coba `query_records` dengan `{"table":"products","limit":5}` jika products diizinkan.
-5. Periksa **Aktivitas baca** dan pilih **Muat ulang**. Studio menampilkan 100 permintaan data terbaru dari token yang dikenali, termasuk yang ditolak. Catatan tersimpan di PostgreSQL tanpa pembersihan otomatis. Audit stdio lokal tetap mencakup semua alat. Untuk mengganti izin atau kuota, terbitkan token pengganti lalu cabut token lama. Token tetap berlaku sampai dicabut.
+5. Periksa **Aktivitas baca** dan pilih **Muat ulang**. Studio menampilkan 100 permintaan data terbaru dari token yang dikenali, termasuk yang ditolak. Grafik merangkum jam berjalan dan 23 jam sebelumnya, termasuk permintaan di luar 100 entri terakhir. Filter agen berlaku pada grafik dan riwayat.
+6. **Ubah kuota** langsung berlaku tanpa mengatur ulang penggunaan. **Rotasi token** membatalkan token lama seketika dan menerbitkan pengganti dengan cakupan sama. Simpan token baru dan mulai ulang klien. Rotasi dapat memperbarui token kedaluwarsa. Pencabutan permanen. Untuk mengganti izin, buat agen pengganti lalu cabut yang lama. Token yang dimigrasikan dari 0.9.2 tetap tanpa batas waktu sampai dirotasi atau dicabut.
+7. **Retensi log** berlaku untuk seluruh agen. Bawaan 0 menonaktifkan penghapusan. Nilai 1–3650 menyimpan log PostgreSQL selama jumlah hari itu. Core memeriksa saat mulai dan setiap menit, menghapus hingga 5000 entri lama per batch. Penghapusan permanen. Log lokal stdio terpisah.
+
+Preset mengubah pilihan kolom pada tabel yang sedang dibuka dan kuota bersama. Developer memilih kunci utama serta kolom `name` dan `title` (60/menit). Data analyst memilih kolom angka dan tanggal/waktu selain kunci utama (30/menit). Monitoring memilih `status`, `created_at` dan `updated_at` (12/menit). Jika tidak ada kolom cocok, pilih secara manual. Tinjau semua pilihan sebelum menerbitkan token.
+
+API admin di `/studio/admin/agents` menerima POST dengan `{"name":"Catalog","days":30,"rpm":30,"scopes":[{"source":"products","fields":["name","stock"]},{"source":"categories","fields":["name"]}]}`. Bentuk satu tabel lama masih diterima. Gunakan GET untuk membaca daftar, versi token (`generation`), agregat dan riwayat. Gunakan POST ke `/{id}/quota` dengan `rpm`, `/{id}/rotate` dengan `generation` terkini dan `days`, atau `/retention` dengan `days`. DELETE `/{id}` mencabut akses.
 
 Mode terkelola menggunakan GET `/agent/v1/{table}`. Core menyaring kolom di SQL dan memeriksa izin serta kuota setiap permintaan. Mode ini mengabaikan `--allow` dan kredensial lama. Akses katalog admin dinonaktifkan. Pemeriksaan kesehatan dan skema API tetap tersedia seperti sebelumnya. Konfigurasi v0.9.1 tanpa token agen tetap didukung.
 
@@ -92,7 +98,7 @@ Contoh argumen `query_records` adalah `{"table":"products","equal":{"stock":"1"}
 Audit panggilan alat tersimpan di `~/.local/state/superlightbase/mcp.jsonl` (0600), dapat diubah dengan `--audit-file`. Setiap entri berisi waktu UTC, nama alat dan hasil. Jika penulisan audit gagal, hasil alat ditahan. Jalankan `sh scripts/test-core.sh` setelah build untuk menguji protokol, izin, RLS dan audit pada klaster sementara.
 
 
-## Core Go 0.9.2
+## Core Go 0.9.3
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 

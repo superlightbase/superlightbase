@@ -36,9 +36,13 @@ func agentRecords(db *sql.DB) http.HandlerFunc {
 		var id, source string
 		var raw []byte
 		var revoked, limited bool
-		err = tx.QueryRowContext(ctx, `SELECT id,source,to_json(fields),revoked_at IS NOT NULL,
+		err = tx.QueryRowContext(ctx, `WITH locked AS MATERIALIZED (
+ SELECT * FROM slb_auth.agents WHERE digest=$1 FOR UPDATE
+ )
+ SELECT a.id,coalesce(g.source,''),coalesce(to_json(g.fields),'[]'::json),
+ revoked_at IS NOT NULL OR coalesce(expires_at<=clock_timestamp(),false),
  coalesce(window_start>clock_timestamp()-interval '1 minute' AND requests>=rpm,false)
- FROM slb_auth.agents WHERE digest=$1 FOR UPDATE`, digest[:]).Scan(&id, &source, &raw, &revoked, &limited)
+ FROM locked a LEFT JOIN slb_auth.agent_scopes g ON g.agent=a.id AND g.source=$2`, digest[:], chi.URLParam(r, "table")).Scan(&id, &source, &raw, &revoked, &limited)
 		if err == sql.ErrNoRows {
 			fail(w, 401, "Invalid agent token")
 			return
@@ -57,9 +61,9 @@ func agentRecords(db *sql.DB) http.HandlerFunc {
 			status = 429
 		default:
 			_, err = tx.ExecContext(ctx, `UPDATE slb_auth.agents SET
- requests=CASE WHEN window_start>now()-interval '1 minute' THEN requests+1 ELSE 1 END,
- window_start=CASE WHEN window_start>now()-interval '1 minute' THEN window_start ELSE now() END WHERE id=$1`, id)
-			if err == nil && source == chi.URLParam(r, "table") {
+ requests=CASE WHEN window_start>statement_timestamp()-interval '1 minute' THEN requests+1 ELSE 1 END,
+ window_start=CASE WHEN window_start>statement_timestamp()-interval '1 minute' THEN window_start ELSE statement_timestamp() END WHERE id=$1`, id)
+			if err == nil && source != "" && source == chi.URLParam(r, "table") {
 				if _, err = tx.ExecContext(ctx, "SAVEPOINT agent_read"); err == nil {
 					data, status = readAgent(ctx, tx, r, id, source, fields)
 					_, err = tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT agent_read")
@@ -122,7 +126,7 @@ func readAgent(ctx context.Context, tx *sql.Tx, r *http.Request, id, source stri
 	err = tx.QueryRowContext(ctx, `SELECT relation_id=to_regclass(format('slb_api.%I',source))
  AND positions=(SELECT array_agg(attnum ORDER BY attname) FROM pg_attribute
  WHERE attrelid=relation_id AND NOT attisdropped AND attname=ANY(fields))
- FROM slb_auth.agents WHERE id=$1`, id).Scan(&same)
+ FROM slb_auth.agent_scopes WHERE agent=$1 AND source=$2`, id, source).Scan(&same)
 	if err != nil || !same || applyIdentity(ctx, tx, "") != nil {
 		return nil, 403
 	}

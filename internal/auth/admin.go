@@ -103,6 +103,8 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 		s.mountProviders(r)
 		s.Hooks.Mount(r)
 		r.Get("/agents", s.agents)
+		r.Post("/agents/retention", s.setAgentRetention)
+		r.Post("/agents/{agent}/{action}", s.changeAgent)
 		r.Post("/agents", s.createAgent)
 		r.Delete("/agents/{agent}", s.revokeAgent)
 		r.Get("/security", s.accessOverview)

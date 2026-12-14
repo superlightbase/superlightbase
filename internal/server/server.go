@@ -23,7 +23,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.9.2"
+const Version = "0.9.3"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
@@ -92,6 +92,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 	monitor := &monitor{start: time.Now()}
 	monitor.record()
 	go monitor.run(ctx)
+	go sessions.PruneAgentEvents(ctx)
 	mountStudio(router, db, monitor, sessions, logs, store)
 	store.MountApp(router, sessions.AppAccess)
 	sessions.Mount(router)

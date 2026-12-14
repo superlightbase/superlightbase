@@ -155,11 +155,15 @@ func (s *Service) sessions(ctx context.Context, user Identity) ([]session, error
 }
 
 func decode(w http.ResponseWriter, r *http.Request, value any) error {
+	return decodeLimited(w, r, value, 8192)
+}
+
+func decodeLimited(w http.ResponseWriter, r *http.Request, value any, limit int64) error {
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if kind != "application/json" {
 		return invalid
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(value) != nil || decoder.Decode(new(any)) != io.EOF {
 		return invalid

@@ -161,3 +161,62 @@ assert managed not in json.dumps(summary) and "digest" not in json.dumps(summary
 assert {e["status"] for e in summary["history"]} >= {200, 401, 403, 429}
 assert managed not in audit.read_text()
 print("Managed token, projection, shared quota, revocation and audit passed")
+
+scopes = [dict(source="inventory", fields=["store"]), dict(source="categories", fields=["name"])]
+payload = dict(name="Analyst", scopes=scopes, rpm=2, days=7)
+before = len(request(base, admin)["agents"])
+for bad in (dict(scopes=[]), dict(days=0), dict(days=366), dict(scopes=scopes*2),
+            dict(scopes=scopes+[dict(source="notes", fields=["body"])])):
+    request(base, admin, 400, "POST", {**payload, **bad})
+assert len(request(base, admin)["agents"]) == before
+issued = request(base, admin, 200, "POST", payload)
+path = base + "/" + issued["id"]
+key = issued["token"]
+assert request(records, key) == [{"store": 1}]
+request("agent/v1/categories", key)
+request(records, key, 429)
+request(path+"/quota", admin, 400, "POST", {"rpm": 601})
+request(path+"/quota", admin, 200, "POST", {"rpm": 6})
+request("agent/v1/categories?id=eq.1", key, 403)
+request("agent/v1/products", key, 403)
+request(base+"/retention", admin, 400, "POST", {"days": -1})
+request(base+"/retention", admin, 200, "POST", {"days": 14})
+snapshot = request(base, admin)
+assert snapshot["retention"] == 14
+assert sum(row["total"] for row in snapshot["usage"] if row["agent"] == issued["id"]) == 5
+assert sum(row["ok"] for row in snapshot["usage"] if row["agent"] == issued["id"]) == 2
+request(base+"/retention", admin, 200, "POST", {"days": 0})
+subprocess.run(["psql", "-Xq", expected, "-v", "ON_ERROR_STOP=1", "-c",
+                "UPDATE slb_auth.agents SET expires_at=now()-interval '1 hour' WHERE id='"+issued["id"]+"'"], check=True)
+request(records, key, 401)
+rotation = dict(generation=1, days=1)
+new = request(path+"/rotate", admin, 200, "POST", rotation)["token"]
+request(path+"/rotate", admin, 409, "POST", rotation)
+request(records, key, 401)
+assert request(records, new) == [{"store": 1}]
+request("agent/v1/categories", new)
+request(records, new, 429)
+request(path, admin, 200, "DELETE")
+request(path+"/rotate", admin, 409, "POST", dict(generation=2, days=5))
+assert new not in json.dumps(request(base, admin))
+print("Multiple scopes, expiry, rotation, quotas, usage and retention settings passed")
+
+# Maximum scope payload exceeds the ordinary auth form size.
+wide = ["field_" + "x" * 54 + str(i) for i in range(40)]
+tables = ["agent_wide_" + str(i) for i in range(8)]
+ddl = []
+for table in tables:
+    ddl.append(f"CREATE TABLE slb_api.{table}(id integer PRIMARY KEY, " +
+               ", ".join(f"{col} integer" for col in wide) + ")")
+    ddl.append(f"GRANT SELECT ON slb_api.{table} TO slb_api_user")
+def execute_sql(statements):
+    subprocess.run(["psql", "-Xq", expected, "-v", "ON_ERROR_STOP=1"],
+                   input=";\n".join(statements)+";\n", text=True, check=True)
+
+execute_sql(ddl)
+maximum = dict(name="Wide", rpm=60, scopes=[dict(source=name, fields=wide) for name in tables])
+wide_agent = request(base, admin, 200, "POST", maximum)
+assert request("agent/v1/"+tables[-1], wide_agent["token"]) == []
+request(base+"/"+wide_agent["id"], admin, 200, "DELETE")
+execute_sql(["DROP TABLE slb_api."+name for name in tables])
+print("Maximum 8 x 40 managed grants passed")

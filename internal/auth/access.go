@@ -105,6 +105,12 @@ func (s *Service) audit(w http.ResponseWriter, r *http.Request, next http.Handle
 	if route == "" || strings.HasSuffix(route, "/*") {
 		return
 	}
+	if strings.HasSuffix(route, "/agents/{agent}/{action}") {
+		switch action := chi.URLParam(r, "action"); action {
+		case "rotate", "quota":
+			route = strings.TrimSuffix(route, "{action}") + action
+		}
+	}
 	if strings.HasSuffix(route, "/security/keys/{action}") {
 		switch a := chi.URLParam(r, "action"); a {
 		case "create", "rotate", "limit", "revoke":
