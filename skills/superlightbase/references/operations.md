@@ -1,0 +1,22 @@
+# Core operations
+
+Use the root containing go.mod, cmd/slb and scripts/test-core.sh. Check README and the current migration sequence before changing database behavior. Core listens on loopback. A normal start applies pending migrations. Never point test fixtures at a live database.
+
+## Schema and authorization
+
+Add a numbered Goose migration for platform schema. Application tables live under slb_api, need a primary key and explicit grants. Check scripts/enable-api.sql and examples/notes.sql for roles, RLS and slb.uid(). Verify isolation with separate identities. Never grant API roles access to slb_auth. Admin endpoints use a short-lived Studio token. Keep tokens in memory and out of command output.
+
+## Webhooks
+
+Use Studio #webhooks or the admin API under /studio/admin/webhooks. A server operator configures SLB_WEBHOOK_TARGETS with aliases mapped to url and secret. Use a separate random signing secret per destination, at least 32 characters. Do not read secret values to discover aliases. GET lists alias names, hooks and recent metadata. With explicit scope, POST an object with source, target, events and fields. Use only consented fields. Capture covers every changed row of the selected table, including rows outside an individual user's RLS view. POST /{id}/pause or /{id}/resume. DELETE /{id} removes queued work and history.
+
+Validate X-SLB-Signature as sha256= followed by the lowercase hex HMAC-SHA256 over the ASCII X-SLB-Timestamp, a dot and the original body bytes. Compare in constant time. Check timestamp freshness and deduplicate using the signed body id. Return 2xx after durable acceptance. Changes are delivered at least once while retries remain and may arrive out of order. Inspect pending, retry, sending, delivered and failed states. A modified destination URL requires re-registration.
+
+## Verification
+
+- Build Studio and Core with `sh scripts/build-core.sh`. This also produces Linux ARM64 and AMD64 binaries. Verify checksums in bin.
+- Run `go test ./...`, `(cd apps/studio && node --test *.test.js)` and `(cd packages/sdk && npm ci && npm test)` as applicable.
+- After build, run `SLB_TEST_SDK=1 SLB_TEST_MFA=1 SLB_TEST_MAIL=1 SLB_TEST_OAUTH=1 sh scripts/test-core.sh` for an isolated PostgreSQL suite. For webhook behavior run `python3 scripts/test-webhooks.py` with local PostgreSQL tools on PATH. Run these as a non-root user.
+- For a separate ARM64 host use a temporary directory, verified matching binary, isolated socket and generated test records. Avoid touching existing services. Distinguish simulated tests from live integration results.
+
+For a Python receiver, adapt [verify_delivery.py](../scripts/verify_delivery.py). Pass raw bytes, X-SLB-Timestamp, X-SLB-Signature and the server-side secret. Catch ValueError before invoking business logic. The helper checks a five-minute timestamp window. It does not store delivery IDs. Enforce idempotency in the receiver's durable transaction.

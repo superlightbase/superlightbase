@@ -1,5 +1,34 @@
 # Superlightbase
 
+## Skill agen AI Superlightbase
+
+Skill portabel tersedia di [skills/superlightbase](skills/superlightbase/SKILL.md). Untuk instalasi pertama, salin folder superlightbase ke ~/.agents/skills lalu mulai percakapan baru di Codex. Gunakan contoh berikut.
+
+```text
+$superlightbase Periksa skema products, lalu buat kueri TypeScript untuk stok di atas nol.
+```
+
+Skill mencakup panduan Core, akses data melalui SDK, RLS, autentikasi, Realtime, Storage dan webhook. Jalankan `python3 skills/superlightbase/scripts/inspect_core.py --table products` untuk membaca metadata pada port 8090. Skrip tidak meminta kunci dan tidak mengambil isi tabel. Ganti nama tabel sesuai proyek.
+
+## Database Webhooks
+
+Buka [Webhooks](http://127.0.0.1:8090/#webhooks) dengan token admin Studio. Fitur ini bersifat opsional. Masukkan konfigurasi tujuan ke variabel lingkungan SLB_WEBHOOK_TARGETS pada setiap proses Core, kemudian mulai ulang. Contoh struktur berikut menggunakan nilai pengganti. Buat rahasia acak unik per tujuan, minimal 32 karakter. Simpan di pengelola rahasia dan siapkan nilai yang sama pada penerima.
+
+```json
+{"inventory":{"url":"https://example.com/events","secret":"<ganti dengan rahasia acak 32 byte atau lebih>"}}
+```
+
+Studio menampilkan alias tujuan. HTTPS wajib kecuali HTTP ke 127.0.0.1 atau [::1]. Redirect ditolak. Pilih tabel biasa slb_api ber-primary key dengan grant SELECT aplikasi atau pengguna, peristiwa INSERT, UPDATE atau DELETE, dan kolom yang diperlukan. Setiap pasangan tabel dan tujuan hanya memiliki satu webhook. Periksa kebijakan data sebelum mengaktifkannya. Trigger menangkap semua perubahan baris yang berhasil, termasuk baris privat di luar tampilan RLS satu pengguna.
+
+Payload JSON berisi id, table, event, timestamp dan record. INSERT dan UPDATE memuat nilai baru, DELETE memuat nilai lama. Ukuran maksimum 256 KiB. Payload lebih besar tercatat gagal. Entri ditulis dalam transaksi perubahan data. Rollback tidak menghasilkan kiriman. Kesalahan penulisan antrean dapat menggagalkan transaksi. HTTP berjalan setelah commit.
+
+Verifikasi X-SLB-Signature dengan [helper Python](skills/superlightbase/scripts/verify_delivery.py). Hitung HMAC-SHA256 atas X-SLB-Timestamp dalam detik Unix, titik dan byte asli badan HTTP. Format tanda tangan adalah sha256= diikuti hex huruf kecil. Gunakan id dalam payload bertanda tangan untuk deduplikasi persisten. X-SLB-Delivery membawa ID yang sama. Pengiriman bisa berulang dan tidak dijamin berurutan.
+
+- Timeout HTTP lima detik. Status 2xx berhasil. Gangguan jaringan, HTTP 408, 429 dan 5xx dicoba kembali setelah 2, 10, 60 dan 300 detik. Maksimum lima percobaan. Pekerjaan yang terputus bisa diambil lagi setelah 30 detik.
+- Jeda menghentikan perekaman baru dan pengambilan antrean. Pengiriman yang sedang berjalan bisa selesai. Menghapus webhook menghapus riwayat dan antreannya. Perubahan URL menahan antrean lama agar tidak dialihkan ke tujuan berbeda. Buat ulang webhook untuk URL baru.
+- Studio menampilkan 50 hasil pengiriman terbaru. Payload dibuang setelah status final. Pembersihan berkala menghapus riwayat final setelah tujuh hari dan antrean terlantar setelah 30 hari. Backup bawaan mengecualikan konfigurasi dan antrean webhook. Daftarkan ulang setelah restore.
+- Setelah build, jalankan `python3 scripts/test-webhooks.py` dengan PostgreSQL di PATH. Tes memakai dua proses Core, penerima loopback dan klaster sementara.
+
 ## SDK JavaScript dan TypeScript 0.8.2
 
 [Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
@@ -15,7 +44,7 @@ SLB_TEST_SDK=1 sh scripts/test-core.sh
 
 Untuk pengujian S3 dengan emulator Raspberry Pi, gunakan `SLB_TEST_SDK=1 python3 scripts/studio-emulator.py --test`.
 
-## Developer Center 0.8.2
+## Developer Center 0.9.0
 
 Buka [Developer Center](http://127.0.0.1:8090/#developer) di Studio. Pilih tabel, kolom pengurutan dan jumlah baris. Salin contoh JavaScript atau TypeScript ke aplikasi Node.js dengan SDK lokal. Siapkan SLB_API_KEY di server atau SLB_ACCESS_TOKEN untuk tabel khusus pengguna. Contoh TypeScript memerlukan deklarasi Node.js untuk process.env.
 
@@ -23,7 +52,7 @@ Tab **Tipe skema** menghasilkan tipe baris untuk semua tabel API yang terlihat d
 
 API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kali menjalankan kueri. Hasil dapat memuat data pribadi. Klik **Bersihkan** untuk menghapusnya dari layar. Kuota API dan aturan RLS tetap berlaku.
 
-## Core Go 0.8.2
+## Core Go 0.9.0
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 

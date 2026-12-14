@@ -101,6 +101,7 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 		r.Delete("/users/{user}/mfa", s.resetMFA)
 		s.mountSettings(r)
 		s.mountProviders(r)
+		s.Hooks.Mount(r)
 		r.Get("/security", s.accessOverview)
 		r.Post("/security/keys/{action}", s.changeKey)
 		schema.Mount(r, s.db)

@@ -1,3 +1,4 @@
+import Webhooks from "./Webhooks";
 import MFA from "./MFA";
 import AuthSettings from "./AuthSettings";
 import React, { useState, useRef, useEffect } from "react";
@@ -36,7 +37,16 @@ const expired = t(
   "Invalid or expired admin token. Generate a new token.",
 );
 
-function Unlock({ busy, unlock, schema, logs, storage, backups, security }) {
+function Unlock({
+  busy,
+  unlock,
+  schema,
+  logs,
+  storage,
+  backups,
+  security,
+  webhooks,
+}) {
   const [copied, copy] = useState(false);
   return (
     <section className="card unlock">
@@ -46,35 +56,40 @@ function Unlock({ busy, unlock, schema, logs, storage, backups, security }) {
         </div>
         <h2>{t("Akses administrator", "Administrator access")}</h2>
         <p>
-          {security
+          {webhooks
             ? t(
-                "Kelola kunci aplikasi, tinjau RLS dan pantau aktivitas dengan token admin 15 menit. Jalankan perintah ini di folder proyek.",
-                "Manage keys, review RLS and inspect activity with a 15-minute admin token. Run this command in the project directory.",
+                "Kelola pengiriman perubahan tabel dan tinjau riwayat dengan token admin 15 menit.",
+                "Manage database webhooks and delivery history with a 15-minute admin token.",
               )
-            : backups
+            : security
               ? t(
-                  "Gunakan token admin untuk membuat, memeriksa dan memulihkan backup. Jalankan perintah ini di folder proyek.",
-                  "Use an admin token to create, verify and restore backups. Run this command in your project directory.",
+                  "Kelola kunci aplikasi, tinjau RLS dan pantau aktivitas dengan token admin 15 menit. Jalankan perintah ini di folder proyek.",
+                  "Manage keys, review RLS and inspect activity with a 15-minute admin token. Run this command in the project directory.",
                 )
-              : storage
+              : backups
                 ? t(
-                    "Kelola bucket, file dan izin dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                    "Manage buckets, files and access with an admin token. Run this command in the project directory. Tokens last 15 minutes.",
+                    "Gunakan token admin untuk membuat, memeriksa dan memulihkan backup. Jalankan perintah ini di folder proyek.",
+                    "Use an admin token to create, verify and restore backups. Run this command in your project directory.",
                   )
-                : logs
+                : storage
                   ? t(
-                      "Lihat riwayat permintaan API dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                      "View API request history with an admin token. Run this command in your project directory. Tokens last 15 minutes.",
+                      "Kelola bucket, file dan izin dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                      "Manage buckets, files and access with an admin token. Run this command in the project directory. Tokens last 15 minutes.",
                     )
-                  : schema
+                  : logs
                     ? t(
-                        "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                        "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
+                        "Lihat riwayat permintaan API dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                        "View API request history with an admin token. Run this command in your project directory. Tokens last 15 minutes.",
                       )
-                    : t(
-                        "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
-                        "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
-                      )}
+                    : schema
+                      ? t(
+                          "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
+                          "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
+                        )
+                      : t(
+                          "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
+                          "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
+                        )}
         </p>
         <div className="command">
           <code>{command}</code>
@@ -134,6 +149,7 @@ export default function Admin({
   storage = false,
   backups = false,
   security = false,
+  webhooks = false,
 }) {
   const [manager, show] = useState(null),
     [busy, wait] = useState(false),
@@ -227,17 +243,19 @@ export default function Admin({
     bucket = manager?.bucket || "",
   ) {
     const { data, ttl } = await api(
-      security
-        ? "security"
-        : backups
-          ? "backups"
-          : storage
-            ? "storage?" + new URLSearchParams({ bucket, q: query, offset })
-            : logs
-              ? "logs?after=" + (manager?.entries[0]?.id || 0)
-              : schema
-                ? "schema"
-                : "users?" + new URLSearchParams({ search: query, offset }),
+      webhooks
+        ? "webhooks"
+        : security
+          ? "security"
+          : backups
+            ? "backups"
+            : storage
+              ? "storage?" + new URLSearchParams({ bucket, q: query, offset })
+              : logs
+                ? "logs?after=" + (manager?.entries[0]?.id || 0)
+                : schema
+                  ? "schema"
+                  : "users?" + new URLSearchParams({ search: query, offset }),
       "GET",
       null,
       key,
@@ -352,7 +370,7 @@ export default function Admin({
       </button>
     </>
   );
-  if (schema || logs || storage || backups || security)
+  if (schema || logs || storage || backups || security || webhooks)
     return (
       <div className="admin">
         {!manager ? (
@@ -363,11 +381,26 @@ export default function Admin({
               logs={logs}
               storage={storage}
               backups={backups}
+              webhooks={webhooks}
               security={security}
               busy={busy}
               unlock={(key) => perform((valid) => list(valid, "", 0, key))}
             />
           </>
+        ) : webhooks ? (
+          <Webhooks
+            tables={info.tables}
+            {...{
+              manager,
+              controls,
+              perform,
+              api,
+              reload,
+              busy,
+              error,
+              report,
+            }}
+          />
         ) : security ? (
           <Security
             {...{

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"superlightbase/internal/webhook"
 )
 
 const issuer = "superlightbase-core"
@@ -22,6 +23,7 @@ const audience = "slb-access"
 var unauthorized = errors.New("invalid session")
 
 type Service struct {
+	Hooks             *webhook.Service
 	db                *sql.DB
 	key               string
 	secret            []byte
@@ -40,7 +42,11 @@ func New(ctx context.Context, db *sql.DB, key string) (*Service, error) {
 	if _, err := db.ExecContext(ctx, "INSERT INTO slb_auth.signing_key(secret) VALUES($1) ON CONFLICT DO NOTHING", randomBytes(32)); err != nil {
 		return nil, err
 	}
-	s := &Service{db: db, key: key, hashing: make(chan struct{}, 2)}
+	hooks, configErr := webhook.New(db)
+	if configErr != nil {
+		return nil, configErr
+	}
+	s := &Service{Hooks: hooks, db: db, key: key, hashing: make(chan struct{}, 2)}
 	err := db.QueryRowContext(ctx, "SELECT secret FROM slb_auth.signing_key WHERE singleton").Scan(&s.secret)
 	if err == nil {
 		err = s.registerConfigured(ctx)

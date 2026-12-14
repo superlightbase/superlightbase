@@ -2,7 +2,7 @@
 # Run against a new PostgreSQL cluster isolated from the user's own databases.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-unset SLB_API_KEY SLB_STORAGE_DIR
+unset SLB_API_KEY SLB_STORAGE_DIR SLB_WEBHOOK_TARGETS
 export SLB_STORAGE_BACKEND=local
 if [ "${SLB_TEST_S3:-}" = 1 ]; then
     case "${SLB_S3_BUCKET:-}" in

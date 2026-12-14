@@ -1,0 +1,144 @@
+.hookPage,
+.hookPage form,
+.hookPage form > label {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hookPage .card {
+  padding: 20px;
+}
+.hookPage h2,
+.hookRow strong,
+.hookRow,
+.hookEmpty,
+.hookPage fieldset,
+.hookPage fieldset label,
+.hookPage form .hookAgree {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hookPage svg {
+  color: var(--blue);
+}
+.hookPage .primary svg {
+  color: inherit;
+}
+.hookPage :is(button, select) {
+  min-height: 44px;
+  min-width: 0;
+}
+.hookPage p,
+.hookPage code,
+.hookPage time {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.hookPage p,
+.hookPage form {
+  margin-top: 12px;
+}
+.hookRow {
+  border-top: 1px solid var(--border);
+  padding: 16px 0;
+  gap: 16px;
+  margin-top: 10px;
+}
+.hookRow > div:first-child {
+  flex: 1 1 270px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hookRow p {
+  margin: 4px 0 0;
+}
+.hookRow button {
+  min-width: 44px;
+  justify-content: center;
+}
+.hookPage fieldset {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+  gap: 4px 14px;
+}
+.hookPage fieldset label,
+.hookPage form .hookAgree {
+  flex-wrap: nowrap;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.hookPage input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.hookFailed,
+.hookPage .danger {
+  color: #a32635;
+  background: #ffebed;
+  border-radius: 8px;
+  padding: 8px;
+}
+.hookEmpty {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  background: var(--soft);
+  border-radius: 12px;
+  margin-top: 18px;
+  padding: 18px;
+}
+.hookEmpty pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0;
+  line-height: 1.6;
+}
+.hookPage form > button {
+  justify-content: center;
+}
+.hookPage :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .hookPage .card {
+    padding: 14px;
+  }
+  .hookEmpty {
+    display: block;
+  }
+  .hookPage header {
+    justify-content: flex-start;
+  }
+  .hookPage h2 {
+    width: 100%;
+  }
+  .hookRow {
+    gap: 8px;
+  }
+}
+
+.hookPage .hookRow strong {
+  font-size: 16px;
+  letter-spacing: normal;
+}
+.hookPage .hookRow code {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.hookPage .hookRow {
+  padding-bottom: 4px;
+}
+.hookPage .hookRow strong svg {
+  width: 16px;
+}

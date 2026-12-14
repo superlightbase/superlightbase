@@ -25,6 +25,7 @@ import {
   Network,
   HardDrive,
   Radio,
+  Webhook,
   Archive,
   Clock3,
   Search,
@@ -57,6 +58,7 @@ const pages = {
   metrics: [t("Metrik", "Metrics"), Activity],
   realtime: ["Realtime", Radio],
   storage: ["Storage", HardDrive],
+  webhooks: ["Webhooks", Webhook],
   security: [t("Keamanan", "Security"), ShieldCheck],
   backups: [t("Backup", "Backups"), Archive],
   logs: ["Log Explorer", ScrollText],
@@ -466,6 +468,7 @@ function App() {
               {(page === "auth" ||
                 page === "schema" ||
                 page === "logs" ||
+                page === "webhooks" ||
                 page === "security" ||
                 page === "backups" ||
                 page === "storage") && (
@@ -474,6 +477,7 @@ function App() {
                   schema={page === "schema"}
                   logs={page === "logs"}
                   storage={page === "storage"}
+                  webhooks={page === "webhooks"}
                   security={page === "security"}
                   backups={page === "backups"}
                   info={info}

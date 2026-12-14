@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superlightbase"
+  short_description: "Build and test apps with Superlightbase Core and SDK"
+  default_prompt: "Use $superlightbase to integrate an app with my local Superlightbase project."
