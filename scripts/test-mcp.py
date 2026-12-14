@@ -21,11 +21,17 @@ audit = work / "audit.jsonl"
 
 
 @contextmanager
-def session(token="", management="", *rules):
+def session(token="", management="", *rules, agent="", file=False):
     args = [binary, "mcp", "--port", port, "--audit-file", str(audit)]
+    if file:
+        secret = work / "agent.token"
+        secret.touch(mode=0o600)
+        secret.write_text(agent + "\n")
+        args.extend(["--agent-token-file", str(secret)])
+        agent = ""
     for rule in rules:
         args.extend(["--allow", rule])
-    env = dict(os.environ, SLB_MCP_ACCESS_TOKEN=token, SLB_MCP_ADMIN_TOKEN=management)
+    env = dict(os.environ, SLB_MCP_AGENT_TOKEN=agent, SLB_MCP_ACCESS_TOKEN=token, SLB_MCP_ADMIN_TOKEN=management)
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           env=env, text=True) as proc:
         seq = 0
@@ -107,3 +113,51 @@ assert not any(value in raw for value in [app, admin, *tokens, "private-mcp", "s
 entries = [json.loads(line) for line in raw.splitlines()]
 assert len(entries) == 16 and {"ok", "denied", "invalid"} <= {e["outcome"] for e in entries}
 print("MCP stdio, scopes, RLS and audit passed")
+
+# Managed credentials never inherit the app key or admin token.
+from urllib.error import HTTPError
+from concurrent.futures import ThreadPoolExecutor
+
+
+def request(path, key, status=200, method="GET", body=None):
+    req = Request(f"http://127.0.0.1:{port}/" + path,
+                  json.dumps(body).encode() if body else None,
+                  {"Content-Type": "application/json", "Authorization": "Bearer " + key}, method=method)
+    try:
+        response = urlopen(req, timeout=8)
+    except HTTPError as exc:
+        response = exc
+    with response:
+        if status is None:
+            return response.status
+        assert response.status == status, (path, response.status, status)
+        return json.load(response)
+
+
+base = "studio/admin/agents"
+records = "agent/v1/inventory"
+rule = dict(name="Reader", source="inventory", fields=["store"], rpm=8)
+request(base, app, 401)
+for bad in [dict(fields=["missing"]), dict(source="notes", fields=["body"]), dict(rpm=0)]:
+    request(base, admin, 400, "POST", {**rule, **bad})
+created = request(base, admin, 200, "POST", rule)
+managed = created["token"]
+request("rest/v1/inventory", managed, 401)
+request(base, managed, 401)
+assert request(records, managed) == [{"store": 1}]
+for path in [records+"?include=products", records+"?qty=eq.2", "agent/v1/products"]:
+    request(path, managed, 403)
+with session(app, admin, "products:name", agent=managed, file=True) as call:
+    assert call("query_records", table="inventory", equal={"store": "1"}) == {"rows": [{"store": 1}]}
+    call("list_webhooks", False)
+    call("query_records", False, table="products")
+with ThreadPoolExecutor(5) as pool:
+    results = list(pool.map(lambda _: request(records, managed, None), range(5)))
+assert sorted(results) == [200, 200, 429, 429, 429], results
+request(base+"/"+created["id"], admin, 200, "DELETE")
+request(records, managed, 401)
+summary = request(base, admin)
+assert managed not in json.dumps(summary) and "digest" not in json.dumps(summary)
+assert {e["status"] for e in summary["history"]} >= {200, 401, 403, 429}
+assert managed not in audit.read_text()
+print("Managed token, projection, shared quota, revocation and audit passed")

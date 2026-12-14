@@ -173,6 +173,8 @@ func reply(w http.ResponseWriter, value any, err error) {
 		message := "Layanan autentikasi tidak tersedia"
 		status = 503
 		switch err {
+		case invalidAgent:
+			status, message = 400, "Periksa nama agen, kuota, tabel dan kolom aplikasi"
 		case invalidOAuth:
 			status, message = 400, "OAuth tidak tersedia atau permintaan sudah kedaluwarsa"
 		case identityConflict:

@@ -25,6 +25,7 @@ import {
   Network,
   HardDrive,
   Radio,
+  Bot,
   Webhook,
   Archive,
   Clock3,
@@ -58,6 +59,7 @@ const pages = {
   metrics: [t("Metrik", "Metrics"), Activity],
   realtime: ["Realtime", Radio],
   storage: ["Storage", HardDrive],
+  agents: [t("Agen AI", "AI Agents"), Bot],
   webhooks: ["Webhooks", Webhook],
   security: [t("Keamanan", "Security"), ShieldCheck],
   backups: [t("Backup", "Backups"), Archive],
@@ -468,6 +470,7 @@ function App() {
               {(page === "auth" ||
                 page === "schema" ||
                 page === "logs" ||
+                page === "agents" ||
                 page === "webhooks" ||
                 page === "security" ||
                 page === "backups" ||
@@ -477,6 +480,7 @@ function App() {
                   schema={page === "schema"}
                   logs={page === "logs"}
                   storage={page === "storage"}
+                  agents={page === "agents"}
                   webhooks={page === "webhooks"}
                   security={page === "security"}
                   backups={page === "backups"}

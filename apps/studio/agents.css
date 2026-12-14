@@ -1,0 +1,52 @@
+.agentPage pre {
+  background: var(--soft);
+  padding: 16px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.agentPage :is(select, input) {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+}
+.agentPage :is(.active, .inactive) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+.agentPage .active {
+  color: #126348;
+  background: #daf8ed;
+}
+.agentPage .inactive {
+  color: #863526;
+  background: #ffede6;
+}
+.agentPage header {
+  flex-wrap: wrap;
+}
+.agentPage dialog form > label {
+  gap: 6px;
+}
+.agentPage header h2 {
+  margin-right: auto;
+}
+.agentPage dialog pre {
+  user-select: all;
+}
+.agentPage .hookRow {
+  overflow-wrap: anywhere;
+}
+.agentPage .hookRow strong {
+  flex-wrap: wrap;
+}
+.agentPage .hookRow time {
+  font-variant-numeric: tabular-nums;
+}

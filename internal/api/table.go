@@ -191,8 +191,12 @@ func (t tableInfo) list(ctx context.Context, tx *sql.Tx, q url.Values) ([]byte, 
 	if err != nil {
 		return nil, 0, err
 	}
-	projection := "to_jsonb(item.*)"
+	return t.readRows(ctx, tx, q, where, args, order, limit, offset, "to_jsonb(item.*)")
+}
+
+func (t tableInfo) readRows(ctx context.Context, tx *sql.Tx, q url.Values, where string, args []any, order []string, limit, offset int, projection string) ([]byte, int, error) {
 	join := ""
+	var err error
 	if q.Has("include") {
 		target := q.Get("include")
 		join, err = t.relation(ctx, tx, target)

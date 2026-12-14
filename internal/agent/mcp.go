@@ -21,9 +21,9 @@ import (
 )
 
 type bridge struct {
-	base, token, admin string
-	grants             map[string]map[string]bool
-	client             *http.Client
+	base, token, admin, managed string
+	grants                      map[string]map[string]bool
+	client                      *http.Client
 }
 
 var identifier = regexp.MustCompile("^[a-z_][a-z0-9_]{0,62}$")
@@ -32,14 +32,41 @@ var failed = errors.New("Core request failed or response too large")
 
 func Command(version string) *cobra.Command {
 	var port int
-	var audit string
+	var audit, tokenFile string
 	var allow []string
 	cmd := &cobra.Command{Use: "mcp", Short: "Jalankan MCP baca-saja melalui stdio", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if port < 1 || port > 65535 {
 			return errors.New("invalid Core port")
 		}
-		b := &bridge{base: fmt.Sprintf("http://127.0.0.1:%d", port), token: os.Getenv("SLB_MCP_ACCESS_TOKEN"), admin: os.Getenv("SLB_MCP_ADMIN_TOKEN"), grants: map[string]map[string]bool{},
+		b := &bridge{base: fmt.Sprintf("http://127.0.0.1:%d", port), managed: os.Getenv("SLB_MCP_AGENT_TOKEN"), token: os.Getenv("SLB_MCP_ACCESS_TOKEN"), admin: os.Getenv("SLB_MCP_ADMIN_TOKEN"), grants: map[string]map[string]bool{},
 			client: &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+		if tokenFile != "" {
+			if b.managed != "" {
+				return errors.New("choose one managed credential")
+			}
+			f, err := os.OpenFile(tokenFile, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+			if err != nil {
+				return err
+			}
+			info, err := f.Stat()
+			if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 128 {
+				f.Close()
+				return errors.New("expected private agent token file (0600)")
+			}
+			raw, err := io.ReadAll(io.LimitReader(f, 129))
+			f.Close()
+			b.managed = strings.TrimSpace(string(raw))
+			if err != nil || b.managed == "" {
+				return errors.New("missing agent token")
+			}
+		}
+		if b.managed != "" {
+			if !strings.HasPrefix(b.managed, "slb_agent_") || len(b.managed) != 53 {
+				return errors.New("invalid managed token")
+			}
+			b.admin = ""
+			b.token = b.managed
+		}
 		for _, rule := range allow {
 			table, fields, ok := strings.Cut(rule, ":")
 			if !ok || !identifier.MatchString(table) || b.grants[table] != nil {
@@ -121,6 +148,7 @@ func Command(version string) *cobra.Command {
 		})
 		return s.Run(cmd.Context(), &mcp.StdioTransport{})
 	}}
+	cmd.Flags().StringVar(&tokenFile, "agent-token-file", "", "Berkas token agen privat (0600)")
 	cmd.Flags().IntVar(&port, "port", 8090, "Port Core pada 127.0.0.1")
 	cmd.Flags().StringArrayVar(&allow, "allow", nil, "Izin baca baris tabel:kolom,kolom")
 	cmd.Flags().StringVar(&audit, "audit-file", "", "Lokasi log audit JSONL privat")
@@ -141,6 +169,8 @@ func (b *bridge) get(ctx context.Context, path, key string, out any) error {
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
+	case 429:
+		return errors.New("agent quota exceeded")
 	case 401, 403, 404:
 		return denied
 	case 200:
@@ -241,7 +271,7 @@ type queryInput struct {
 
 func (b *bridge) query(ctx context.Context, _ *mcp.CallToolRequest, in queryInput) (*mcp.CallToolResult, any, error) {
 	fields := b.grants[in.Table]
-	if b.token == "" || fields == nil {
+	if !identifier.MatchString(in.Table) || b.token == "" || (b.managed == "" && fields == nil) {
 		return nil, nil, denied
 	}
 	limit := 10
@@ -253,7 +283,7 @@ func (b *bridge) query(ctx context.Context, _ *mcp.CallToolRequest, in queryInpu
 	}
 	q := url.Values{"limit": {fmt.Sprint(limit)}, "offset": {fmt.Sprint(in.Offset)}}
 	for k, v := range in.Equal {
-		if !fields[k] || len(v) > 256 {
+		if !identifier.MatchString(k) || (b.managed == "" && !fields[k]) || len(v) > 256 {
 			return nil, nil, denied
 		}
 		switch k {
@@ -263,12 +293,16 @@ func (b *bridge) query(ctx context.Context, _ *mcp.CallToolRequest, in queryInpu
 		q.Set(k, "eq."+v)
 	}
 	var rows []map[string]json.RawMessage
-	if err := b.get(ctx, "/rest/v1/"+in.Table+"?"+q.Encode(), b.token, &rows); err != nil {
+	path := "/rest/v1/"
+	if b.managed != "" {
+		path = "/agent/v1/"
+	}
+	if err := b.get(ctx, path+in.Table+"?"+q.Encode(), b.token, &rows); err != nil {
 		return nil, nil, err
 	}
 	for _, row := range rows {
 		for k := range row {
-			if !fields[k] {
+			if b.managed == "" && !fields[k] {
 				delete(row, k)
 			}
 		}

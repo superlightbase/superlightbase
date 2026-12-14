@@ -103,6 +103,7 @@ func Mount(router chi.Router, db *sql.DB, sessions *auth.Service) {
 	}
 	router.Post("/studio/query", func(w http.ResponseWriter, r *http.Request) { serve(w, r, true) })
 	handler := func(w http.ResponseWriter, r *http.Request) { serve(w, r, false) }
+	router.Get("/agent/v1/{table}", agentRecords(db))
 	router.Get("/rest/v1/{table}", handler)
 	router.Post("/rest/v1/{table}", handler)
 	router.Patch("/rest/v1/{table}", handler)
