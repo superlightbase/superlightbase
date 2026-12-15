@@ -1,0 +1,51 @@
+name: Core release checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            apps/studio/package-lock.json
+            packages/sdk/package-lock.json
+      - name: Locate PostgreSQL binaries
+        run: |
+          pg_bin=$(find /usr/lib/postgresql -name initdb -type f | sort -V | tail -1)
+          test -x "$pg_bin"
+          dirname "$pg_bin" >> "$GITHUB_PATH"
+          docker compose version
+      - name: Build and test Core, Studio, SDK and recovery
+        id: packages
+        run: sh scripts/release-check.sh
+      - name: Verify a clean Linux deployment
+        run: |
+          version=$(./bin/slb --version | awk '{print $NF}')
+          python3 scripts/test-release.py bin/superlightbase-deploy.tar.gz --version "$version"
+      - name: Retain verified packages for an operator
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: superlightbase-${{ github.sha }}
+          path: ${{ steps.packages.outputs.directory }}
+          if-no-files-found: error
+          retention-days: 14

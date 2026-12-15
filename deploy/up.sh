@@ -8,6 +8,7 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
     (cd bin && shasum -a 256 -c SHA256SUMS)
 fi
+python3 deploy/preflight.py
 if [ ! -e deploy/secrets ]; then
     mkdir -m 700 deploy/secrets
     for name in postgres_password owner_password api_key; do

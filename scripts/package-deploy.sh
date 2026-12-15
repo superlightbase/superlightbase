@@ -11,4 +11,4 @@ COPYFILE_DISABLE=1 tar -czf bin/superlightbase-deploy.tar.gz \
     Dockerfile .dockerignore compose.yaml \
     bin/slb-linux-amd64 bin/slb-linux-arm64 bin/SHA256SUMS \
     deploy/core.json deploy/Caddyfile deploy/init-db.sh deploy/state/.keep \
-    deploy/README.md deploy/up.sh deploy/verify.py deploy/benchmark.py
+    deploy/README.md deploy/preflight.py deploy/up.sh deploy/verify.py deploy/benchmark.py

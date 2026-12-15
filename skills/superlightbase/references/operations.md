@@ -48,3 +48,7 @@ Core 0.9.7 reports transaction_queue.waiting and cumulative wait_count and wait_
 ## Recovery (0.9.8+)
 
 Use the local Studio Metrics readiness panel, `slb healthcheck --deep` or loopback GET /studio/readiness. Deep checks are cached. Inspect checked_at and s3_checked_at. Only /health directly pings PostgreSQL. An unavailable S3 probe may mean missing HeadBucket permission. A healthy check does not prove write or restore capability. Verify the original storage mount before restarting if its directory changed. Protect persistent volumes and signing secrets. Run failure drills only on isolated test infrastructure. Use SLB_TEST_RECOVERY=1 with scripts/test-core.sh or scripts/studio-emulator.py --test for synthetic recovery checks.
+
+## Release candidate 0.9.9
+
+Use scripts/release-check.sh in a clean trusted checkout. Run scripts/test-release.py with --check-only to inspect package contents and hashes, or on a disposable Docker host for a clean install. Use --previous only with the trusted 0.9.8 archive for this tested rollback pair. Never treat a successful build as authorization to publish, push or deploy to another installation. Preserve the Compose project, volumes, .env and deploy/secrets. Restore original secrets if preflight reports an existing volume without credentials.

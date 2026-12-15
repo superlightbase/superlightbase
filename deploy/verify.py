@@ -8,13 +8,16 @@ import subprocess
 
 parser = argparse.ArgumentParser()
 parser.add_argument("host", help="Configured gateway address, for example 127.0.0.1")
+parser.add_argument("--studio-port", type=int, default=18090)
+parser.add_argument("--https-port", type=int, default=8443)
+parser.add_argument("--expected-version")
 args = parser.parse_args()
 tls = ssl.create_default_context(cafile="deploy/ca.crt")
 
 
 def get(path, expected, *, studio=False, key=""):
-    conn = (http.client.HTTPConnection("127.0.0.1", 18090, timeout=8) if studio else
-            http.client.HTTPSConnection(args.host, 8443, context=tls, timeout=8))
+    conn = (http.client.HTTPConnection("127.0.0.1", args.studio_port, timeout=8) if studio else
+            http.client.HTTPSConnection(args.host, args.https_port, context=tls, timeout=8))
     try:
         conn.request("GET", path, headers={"Authorization": "Bearer "+key} if key else {})
         response = conn.getresponse()
@@ -30,6 +33,8 @@ subprocess.run(["docker", "compose", "exec", "-T", "core", "slb", "healthcheck",
 if json.loads(get("/studio/readiness", 200, studio=True))["status"] != "ok":
     raise SystemExit("Service readiness failed")
 health = json.loads(get("/health", 200))
+if args.expected_version and health.get("version") != args.expected_version:
+    raise SystemExit("Unexpected Core version")
 if health.get("status") != "ok" or health != json.loads(get("/health", 200, studio=True)):
     raise SystemExit("Health mismatch")
 for path in ["/", "/metrics", "/studio/overview", "/studio/readiness", "/studio/admin/schema", "/agent/v1/products"]:

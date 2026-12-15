@@ -1,5 +1,21 @@
 # Superlightbase
 
+## Kandidat rilis 0.9.9
+
+Untuk instalasi baru, lihat [panduan Docker](deploy/README.md). Untuk pengembangan lokal, ikuti [panduan Core](#core-go-099). Versi ini tidak mengubah skema database 0.9.8. Pemeriksaan awal deployment menolak volume lama tanpa berkas rahasia asli, tautan simbolis kredensial serta port database atau Studio yang terekspos.
+
+Jalankan `sh scripts/release-check.sh` dari checkout bersih dengan Go sesuai go.mod, Node 22.12+, PostgreSQL 17 atau 18 (termasuk initdb di PATH), Python 3, OpenSSL, zip dan shasum. Jalankan sebagai pengguna biasa. Hasilnya berupa direktori baru di bin berisi paket deployment ARM64 dan AMD64, SDK, skill serta SHA256SUMS. Simpan checksum melalui saluran tepercaya. Checksum saja tidak membuktikan identitas penerbit.
+
+Gunakan skrip berikut pada host Linux dengan Docker Compose yang mendukung tag YAML !override, port loopback 38090 dan 38443 kosong, serta paket tepercaya. Ganti path paket lama sesuai lokasi arsip asli 0.9.8.
+
+```sh
+python3 scripts/test-release.py bin/superlightbase-deploy.tar.gz --version 0.9.9 --previous /path/to/superlightbase-deploy-0.9.8.tar.gz
+```
+
+Tanpa --previous, skrip memeriksa instalasi bersih. Dengan --previous, skrip juga menguji upgrade, rollback dan upgrade ulang di proyek kedua. Skrip membersihkan proyek uji beserta volumenya. Gunakan --check-only untuk memeriksa daftar berkas, versi image dan kedua checksum biner tanpa Docker.
+
+[Workflow GitHub Actions](.github/workflows/release.yml) menjalankan pengujian pada pull request, push ke main, tag v* dan pemicu manual. Job Linux menjalankan instalasi bersih dan menyimpan paket selama 14 hari di luar pull request. Alur ini tidak mengirim paket ke registry atau mengubah server pengguna. Uji rollback dengan paket sebelumnya tetap dijalankan sebelum rilis.
+
 ## Skill agen AI Superlightbase
 
 Skill portabel tersedia di [skills/superlightbase](skills/superlightbase/SKILL.md). Untuk instalasi pertama, salin folder superlightbase ke ~/.agents/skills lalu mulai percakapan baru di Codex. Gunakan contoh berikut.
@@ -108,11 +124,11 @@ Jalankan `SLB_TEST_RECOVERY=1 sh scripts/test-core.sh` setelah build. Skrip mema
 
 Studio → Metrik menampilkan permintaan per detik, latensi P95, CPU, heap Go, antrean PostgreSQL dan Realtime. Lihat [pengujian Raspberry Pi 4](benchmarks/load/README.md) untuk hasil, batas pengukuran dan cara mengulang uji. Atur SLB_MAX_CONNECTIONS (1–100) untuk mengganti batas pool bawaan 6 pada Docker atau 10 pada Core lokal.
 
-## Deployment Docker 0.9.8
+## Deployment Docker 0.9.9
 
 Ikuti [panduan deployment](deploy/README.md) untuk Linux ARM64 dan AMD64. Jalankan `sh scripts/build-core.sh` lalu `sh scripts/package-deploy.sh`. Ekstrak `bin/superlightbase-deploy.tar.gz` pada server dan jalankan `sh deploy/up.sh` dari direktori hasil ekstraksi. Paket memuat biner, Dockerfile, Compose, konfigurasi Caddy serta pemeriksaan kesehatan dan benchmark. Ia tidak menyertakan database atau rahasia. Secara bawaan HTTPS menggunakan CA internal dan bind loopback. Gunakan `slb healthcheck --port 8090` untuk menguji kesiapan Core lokal.
 
-## Core Go 0.9.8
+## Core Go 0.9.9
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
