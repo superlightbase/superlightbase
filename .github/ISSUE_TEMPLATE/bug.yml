@@ -1,0 +1,27 @@
+name: Bug report
+description: Report unexpected behavior using a minimal example
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, follow [SECURITY.md](https://github.com/superlightbase/superlightbase/blob/main/SECURITY.md).
+        Remove tokens, passwords, private addresses and real user data.
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      placeholder: Core 0.9.9, Linux ARM64, PostgreSQL 17, Docker Compose
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce with synthetic data
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

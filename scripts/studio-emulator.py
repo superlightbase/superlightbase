@@ -29,9 +29,12 @@ export AWS_CONFIG_FILE=$d/config AWS_CA_BUNDLE=$d/ca.pem AWS_EC2_METADATA_DISABL
 unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE AWS_ENDPOINT_URL_S3
 aws --endpoint-url https://127.0.0.1:9297 s3api """
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--host", default="pi@192.0.2.10")
+parser.add_argument("--host", default=os.environ.get("SLB_EMULATOR_HOST"),
+                    help="SSH destination, or set SLB_EMULATOR_HOST")
 parser.add_argument("--test", action="store_true")
 args = parser.parse_args()
+if not args.host:
+    parser.error("Specify --host user@hostname or set SLB_EMULATOR_HOST")
 os.chdir(Path(__file__).resolve().parents[1])
 ssh = ["ssh","-T","-oBatchMode=yes","-oConnectTimeout=6","-oStrictHostKeyChecking=yes",
        "-oServerAliveInterval=15","-oServerAliveCountMax=2","-oExitOnForwardFailure=yes"]

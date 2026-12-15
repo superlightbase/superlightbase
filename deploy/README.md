@@ -13,7 +13,7 @@ python3 deploy/verify.py 127.0.0.1
 curl --cacert deploy/ca.crt https://127.0.0.1:8443/health
 ```
 
-Secara bawaan HTTPS dan Studio hanya menerima koneksi dari host. Untuk LAN, buat atau sesuaikan `.env` di samping compose.yaml sebelum menjalankan up.sh. Contoh untuk Raspberry Pi dengan alamat LAN tetap berikut.
+Secara bawaan HTTPS dan Studio hanya menerima koneksi dari host. Untuk LAN, buat atau sesuaikan `.env` di samping compose.yaml sebelum menjalankan up.sh. Ganti 192.0.2.10, alamat contoh di bawah, dengan alamat LAN perangkat Anda.
 
 ```dotenv
 SLB_HOST=192.0.2.10

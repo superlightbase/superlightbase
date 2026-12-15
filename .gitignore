@@ -11,3 +11,9 @@ slb.json
 /deploy/secrets/
 /deploy/ca.crt
 /deploy/*.log
+
+# Local tools and private backups
+*.bundle
+__pycache__/
+*.pyc
+.DS_Store
