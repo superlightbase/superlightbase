@@ -29,6 +29,7 @@ type sample struct {
 }
 type monitor struct {
 	sync.Mutex
+	checks     checks
 	history    [451]sample
 	next, size int
 	api        *performance
@@ -104,9 +105,18 @@ func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Servi
 		sessions.MountAdmin(r, logs.serve, store)
 		r.Get("/", files.ServeHTTP)
 		r.Get("/assets/*", files.ServeHTTP)
+		r.Get("/studio/readiness", func(w http.ResponseWriter, r *http.Request) {
+			state := m.checks.snapshot()
+			code := 200
+			if state.Status != "ok" {
+				code = 503
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			respond(w, code, state)
+		})
 		r.Get("/studio/live", func(w http.ResponseWriter, r *http.Request) {
 			points := m.samples()
-			respond(w, 200, map[string]any{"history": points, "uptime": int(time.Since(m.start).Seconds())})
+			respond(w, 200, map[string]any{"history": points, "readiness": m.checks.snapshot(), "uptime": int(time.Since(m.start).Seconds())})
 		})
 		r.Get("/studio/overview", func(w http.ResponseWriter, r *http.Request) {
 			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)

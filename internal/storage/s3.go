@@ -160,6 +160,9 @@ func (s *Store) deleteFile(ctx context.Context, b, id string) error {
 		return err
 	}
 	if target == "local" {
+		if !s.sameDirectory() {
+			return unavailable
+		}
 		err = s.root.Remove(id)
 		if errors.Is(err, os.ErrNotExist) {
 			err = nil

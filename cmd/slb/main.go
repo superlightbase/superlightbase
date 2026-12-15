@@ -52,9 +52,14 @@ func main() {
 		return nil
 	}})
 	var port uint16
+	var deep bool
 	check := &cobra.Command{Use: "healthcheck", Short: "Periksa kesiapan Core lokal dan PostgreSQL", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
 		client := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-		res, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/health", port))
+		path := "/health"
+		if deep {
+			path = "/studio/readiness"
+		}
+		res, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d%s", port, path))
 		if err != nil {
 			return errors.New("Core tidak dapat dihubungi")
 		}
@@ -64,6 +69,7 @@ func main() {
 		}
 		return nil
 	}}
+	check.Flags().BoolVar(&deep, "deep", false, "Periksa juga status Storage lokal dan S3")
 	check.Flags().Uint16Var(&port, "port", 8090, "Port Core lokal")
 	root.AddCommand(check, agent.Command(server.Version))
 	if err := root.ExecuteContext(ctx); err != nil {

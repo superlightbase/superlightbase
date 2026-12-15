@@ -131,10 +131,26 @@ test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM slb.sales')" = 10
 curl -fsS --noproxy '*' "http://127.0.0.1:$1/metrics" | grep '"db_max":10'
 test "$(psql -XAt "$SLB_DATABASE_URL" -c 'SELECT count(*) FROM public.slb_migrations WHERE version_id=1 AND is_applied')" = 1
 test "$(psql -XAt "$SLB_DATABASE_URL" -c "SELECT to_regnamespace('slb')")" = slb
+if [ "${SLB_TEST_RECOVERY:-}" = 1 ]; then
+    python3 "$root/scripts/test-recovery.py" "$1" "$binary" prepare
+fi
 pg_ctl -D pg -m fast -w stop
 test "$(curl -s --noproxy '*' --max-time 4 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$1/health")" = 503
+if [ "${SLB_TEST_RECOVERY:-}" = 1 ]; then
+    python3 "$root/scripts/test-recovery.py" "$1" "$binary" down
+fi
 start_db
 ready "$1"
+if [ "${SLB_TEST_RECOVERY:-}" = 1 ]; then
+    python3 "$root/scripts/test-recovery.py" "$1" "$binary" db
+    kill -TERM "$first"
+    wait "$first"
+    first=
+    SLB_PORT="$1" "$binary" start 2>restart.log &
+    first=$!
+    ready "$1"
+    python3 "$root/scripts/test-recovery.py" "$1" "$binary" core
+fi
 kill -TERM "$first"
 wait "$first"
 first=

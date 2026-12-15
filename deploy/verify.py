@@ -26,10 +26,13 @@ def get(path, expected, *, studio=False, key=""):
 
 
 subprocess.run(["docker", "compose", "exec", "-T", "core", "slb", "healthcheck"], check=True)
+subprocess.run(["docker", "compose", "exec", "-T", "core", "slb", "healthcheck", "--deep"], check=True)
+if json.loads(get("/studio/readiness", 200, studio=True))["status"] != "ok":
+    raise SystemExit("Service readiness failed")
 health = json.loads(get("/health", 200))
 if health.get("status") != "ok" or health != json.loads(get("/health", 200, studio=True)):
     raise SystemExit("Health mismatch")
-for path in ["/", "/metrics", "/studio/overview", "/studio/admin/schema", "/agent/v1/products"]:
+for path in ["/", "/metrics", "/studio/overview", "/studio/readiness", "/studio/admin/schema", "/agent/v1/products"]:
     get(path, 404)
 get("/auth/v1/me", 401)
 get("/rest/v1/slb_deploy_probe", 401)

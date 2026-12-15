@@ -98,15 +98,21 @@ Contoh argumen `query_records` adalah `{"table":"products","equal":{"stock":"1"}
 Audit panggilan alat tersimpan di `~/.local/state/superlightbase/mcp.jsonl` (0600), dapat diubah dengan `--audit-file`. Setiap entri berisi waktu UTC, nama alat dan hasil. Jika penulisan audit gagal, hasil alat ditahan. Jalankan `sh scripts/test-core.sh` setelah build untuk menguji protokol, izin, RLS dan audit pada klaster sementara.
 
 
+## Kesiapan dan pemulihan 0.9.8
+
+Buka Studio → Metrik untuk melihat hasil pemeriksaan PostgreSQL, Storage lokal dan S3. Peringatan gangguan muncul di Studio dan perubahan status dicatat dalam log server. Gunakan `bin/slb healthcheck --deep` untuk menguji hasil pemantauan lokal. Perintah biasa tetap memeriksa Core dan PostgreSQL langsung melalui /health. Lihat [panduan pemulihan](deploy/README.md#pemulihan-layanan) untuk batas pemeriksaan dan tindakan saat terjadi gangguan.
+
+Jalankan `SLB_TEST_RECOVERY=1 sh scripts/test-core.sh` setelah build. Skrip memakai PostgreSQL dan direktori data sementara. Untuk menguji penyimpanan S3 sekaligus pemulihan, gunakan `SLB_TEST_RECOVERY=1 python3 scripts/studio-emulator.py --test`. Skrip memerlukan emulator yang sudah aktif. Ia membuat bucket uji baru dan membersihkan objek uji setelah selesai.
+
 ## Performa 0.9.7
 
 Studio → Metrik menampilkan permintaan per detik, latensi P95, CPU, heap Go, antrean PostgreSQL dan Realtime. Lihat [pengujian Raspberry Pi 4](benchmarks/load/README.md) untuk hasil, batas pengukuran dan cara mengulang uji. Atur SLB_MAX_CONNECTIONS (1–100) untuk mengganti batas pool bawaan 6 pada Docker atau 10 pada Core lokal.
 
-## Deployment Docker 0.9.7
+## Deployment Docker 0.9.8
 
 Ikuti [panduan deployment](deploy/README.md) untuk Linux ARM64 dan AMD64. Jalankan `sh scripts/build-core.sh` lalu `sh scripts/package-deploy.sh`. Ekstrak `bin/superlightbase-deploy.tar.gz` pada server dan jalankan `sh deploy/up.sh` dari direktori hasil ekstraksi. Paket memuat biner, Dockerfile, Compose, konfigurasi Caddy serta pemeriksaan kesehatan dan benchmark. Ia tidak menyertakan database atau rahasia. Secara bawaan HTTPS menggunakan CA internal dan bind loopback. Gunakan `slb healthcheck --port 8090` untuk menguji kesiapan Core lokal.
 
-## Core Go 0.9.7
+## Core Go 0.9.8
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 

@@ -1,3 +1,30 @@
+# Superlightbase 0.9.8 · Pemulihan dan beban berkelanjutan
+
+Pada 15 Desember 2026, proyek Docker terpisah di Raspberry Pi 4 ARM64 menjalankan lima tahap berurutan melalui Caddy HTTPS. Klien Go dan server berada di Pi yang sama. Ada 100 pengguna sintetis, pool 6 koneksi, JWT dan RLS, dengan 20 siklus pemeriksaan identitas dan CRUD per pengguna per tahap. [Hasil beban](results/0.9.8/soak.json) memuat semua 50.000 permintaan dalam 341,77 detik. Klien berhenti jika status HTTP atau isi hasil tidak sesuai.
+
+| Tahap | Permintaan/detik | P95 (ms) |
+|---|---:|---:|
+| 1 | 146,0 | 1123 |
+| 2 | 147,4 | 1133 |
+| 3 | 143,5 | 1145 |
+| 4 | 147,6 | 1130 |
+| 5 | 147,5 | 1133 |
+
+Pengukuran ini memakai kandidat 0.9.8 dengan pemantauan aktif, sebelum perubahan terakhir pada panel Studio dan pemeriksaan direktori Storage. Puncak RSS Core mencapai 40,11 MiB. Uji singkat ini tidak mencakup beban berjam-jam, lalu lintas eksternal, atau unggahan S3.
+
+Pada [uji pemulihan](results/0.9.8/recovery.json) dengan biner akhir, proses Core menerima SIGTERM di dalam container sementara. Docker memulai ulang Core dan permintaan dengan JWT lama berhasil dalam 1,06 detik. Setelah PostgreSQL dihentikan, pemeriksaan dasar dan mendalam sama-sama melaporkan gangguan dalam 8,65 detik. Setelah skrip menyalakan PostgreSQL kembali, kedua pemeriksaan dan sesi lama berhasil dalam 9,98 detik tanpa restart Core tambahan. Ini satu percobaan dengan polling tiap 0,5 detik. Waktu deteksi dipengaruhi jadwal pengambilan sampel. Percobaan ini tidak melibatkan reboot perangkat atau pemadaman listrik.
+
+Untuk mengulang, bangun klien dan ikuti langkah prepare.sh di bagian bawah. Di direktori uji baru, jalankan perintah berikut selagi JWT masih berlaku.
+
+```sh
+python3 measure.py --soak > soak.json
+python3 recovery.py > recovery.json
+```
+
+Skrip recovery.py sengaja menghentikan proses Core dan container database uji secara bergantian. Gunakan hanya pada proyek sementara yang dibuat prepare.sh. Skrip memeriksa nama proyek, label container dan port lokal. Salin kedua JSON sebelum membersihkan proyek.
+
+---
+
 # Superlightbase 0.9.7 · Kinerja API dan pagination
 
 Pengukuran 15 Desember 2026 pada Raspberry Pi 4 ARM64 memakai PostgreSQL 17, Caddy HTTPS, pool 6 koneksi, 100 akun sintetis dan RLS. Klien Go berjalan di Pi yang sama dalam pengujian ini. Perbandingan menggunakan proyek Docker sementara dan versi Core bergantian. Data mentah berada di [results/0.9.7](results/0.9.7/).

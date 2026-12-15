@@ -236,6 +236,84 @@ function Details({ title, items }) {
     </section>
   );
 }
+function Readiness({ state, showPanel }) {
+  if (!state) return null;
+  const checks = [
+    [
+      "PostgreSQL",
+      state.database,
+      t(
+        "Periksa koneksi dan proses PostgreSQL.",
+        "Check the PostgreSQL process and connection.",
+      ),
+    ],
+    [
+      t("Storage lokal", "Local storage"),
+      state.local,
+      t(
+        "Periksa volume, ruang kosong dan izin direktori.",
+        "Check the volume, free space and directory permissions.",
+      ),
+    ],
+    [
+      "S3",
+      state.s3,
+      t(
+        "Periksa koneksi dan izin HeadBucket di Storage.",
+        "Check connectivity and HeadBucket permissions in Storage.",
+      ),
+    ],
+  ];
+  const stale = state.status === "stale";
+  const time = (value) => new Date(value).toLocaleTimeString();
+  return (
+    <>
+      {stale && (
+        <p role="alert">
+          {t(
+            "Status layanan kedaluwarsa. Periksa proses Core.",
+            "Service status is stale. Check the Core process.",
+          )}
+        </p>
+      )}
+      {!stale &&
+        checks
+          .filter(([, status]) => status === "unavailable")
+          .map(([label, , hint]) => (
+            <p role="alert" key={label}>
+              <strong>{label}</strong> · {hint}
+            </p>
+          ))}
+      {showPanel && (
+        <section className="card readiness">
+          <h2>{t("Kesiapan layanan", "Service readiness")}</h2>
+          {checks.map(([label, status]) => (
+            <span key={label}>
+              {label}
+              <b data-check={stale ? "stale" : status}>
+                {stale
+                  ? "—"
+                  : status === "disabled"
+                    ? t("Nonaktif", "Disabled")
+                    : status === "ok"
+                      ? t("Siap", "Ready")
+                      : status === "unavailable"
+                        ? t("Gagal", "Failed")
+                        : t("Memeriksa", "Checking")}
+              </b>
+            </span>
+          ))}
+          {state.status !== "starting" && (
+            <small>
+              {t("Diperiksa", "Checked")} {time(state.checked_at)}
+              {state.s3_checked_at && " · S3 " + time(state.s3_checked_at)}
+            </small>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
 function App() {
   const [hash, route] = useState(location.hash),
     [menu, open] = useState(false),
@@ -403,14 +481,18 @@ function App() {
               {t("Segarkan", "Refresh")}
             </button>
           </div>
-          {error && (
-            <p role="alert">
-              {t(
-                "Koneksi terputus. Memeriksa kembali secara otomatis.",
-                "Disconnected. Retrying automatically.",
-              )}
-            </p>
+          {!live.isError && (
+            <Readiness state={l?.readiness} showPanel={page === "metrics"} />
           )}
+          {error &&
+            (live.isError || l?.readiness?.database !== "unavailable") && (
+              <p role="alert">
+                {t(
+                  "Koneksi terputus. Memeriksa kembali secara otomatis.",
+                  "Disconnected. Retrying automatically.",
+                )}
+              </p>
+            )}
           {!ready && !error && <p>{t("Memuat Studio…", "Loading Studio…")}</p>}
           {ready && (
             <>

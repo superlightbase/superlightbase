@@ -53,7 +53,7 @@ services:
 
   core:
     <<: *service
-    image: superlightbase/core:0.9.7
+    image: superlightbase/core:0.9.8
     build:
       context: .
     network_mode: service:gateway

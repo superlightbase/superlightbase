@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -48,7 +47,7 @@ func (s *Store) checkS3(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
-	_, err := s.remote.client.HeadBucket(r.Context(), &s3.HeadBucketInput{Bucket: &s.remote.bucket})
+	err := s.HeadBucket(r.Context())
 	if err != nil {
 		fail(w, 503, "Bucket tidak dapat diperiksa. Periksa koneksi dan izin HeadBucket.")
 		return
@@ -92,6 +91,10 @@ func (s *Store) migrate(w http.ResponseWriter, r *http.Request) {
 	}
 	if target != "local" {
 		fail(w, 409, "File sudah berada di S3.")
+		return
+	}
+	if !s.sameDirectory() {
+		report(w, unavailable)
 		return
 	}
 	src, err := s.root.Open(id)

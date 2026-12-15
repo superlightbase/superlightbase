@@ -66,7 +66,7 @@ def main():
                     subprocess.run(["sh","scripts/test-core.sh"],env=env,check=True)
                 finally:
                     # Only the newly created, randomly named test bucket.
-                    cleanup = AWS.replace(" s3api ", " s3 ") + "rm s3://" + bucket + "/superlightbase/backups/ --recursive --only-show-errors"
+                    cleanup = AWS.replace(" s3api ", " s3 ") + "rm s3://" + bucket + "/superlightbase/ --recursive --only-show-errors"
                     subprocess.run(ssh+["--",args.host,cleanup],check=True)
                     aws("delete-bucket")
                 return

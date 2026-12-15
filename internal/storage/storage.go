@@ -273,6 +273,10 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 	target := "local"
 	var f *os.File
 	if remote == nil {
+		if !s.sameDirectory() {
+			report(w, unavailable)
+			return
+		}
 		f, err = s.root.OpenFile(id, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	} else {
 		target = remote.target
@@ -329,6 +333,10 @@ func (s *Store) upload(w http.ResponseWriter, r *http.Request, b string, admin b
 			return
 		}
 		published = true
+	}
+	if remote == nil && !s.sameDirectory() {
+		report(w, unavailable)
+		return
 	}
 	// Check permissions again after streaming, before publishing metadata.
 	sum := hex.EncodeToString(digest.Sum(nil))

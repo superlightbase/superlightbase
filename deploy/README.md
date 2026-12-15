@@ -1,4 +1,4 @@
-# Superlightbase 0.9.7 di Docker
+# Superlightbase 0.9.8 di Docker
 
 Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
 
@@ -62,3 +62,25 @@ Docker membatasi pool Core ke 6 koneksi. Atur SLB_MAX_CONNECTIONS di .env (1–1
 Buka Metrik melalui Studio lokal atau terowongan SSH. Bandingkan laju permintaan, P95 dan waktu tunggu pool saat beban berubah. CPU 100% berarti satu inti. Heap Go hanya mencakup objek di heap Core. Penghitung kumulatif dan riwayat 15 menit direset saat proses dimulai ulang.
 
 Sejak 0.9.7, /metrics lokal juga melaporkan transaction_queue.waiting, wait_count dan wait_ms untuk transaksi REST dan kueri Studio setelah autentikasi. Bandingkan selisih wait_ms dan db_wait_ms dalam interval yang sama. Keduanya berupa akumulasi waktu tunggu semua permintaan dan dapat melebihi durasi pengamatan.
+
+## Pemulihan layanan
+
+`GET /health` memeriksa PostgreSQL secara langsung dengan batas dua detik. Gateway HTTPS hanya membuka pemeriksaan dasar ini. Docker menjalankan pemeriksaan dasar dan memakai kebijakan restart unless-stopped. Core yang keluar dapat dimulai kembali oleh Docker. Status unhealthy saja tidak memicu restart. Setelah database kembali, Core dapat memakai koneksi baru tanpa restart.
+
+Untuk diagnosis, gunakan Studio → Metrik atau jalankan perintah berikut pada host Docker.
+
+```sh
+docker compose ps
+docker compose exec -T core slb healthcheck --deep
+curl -sS http://127.0.0.1:18090/studio/readiness
+```
+
+Pemeriksaan mendalam memakai hasil terakhir. Status ok menghasilkan HTTP 200. Selama startup, gangguan, atau setelah 25 detik tanpa pembaruan, status starting, degraded atau stale menghasilkan HTTP 503. CLI keluar dengan kode gagal untuk status tersebut. Gunakan checked_at dan s3_checked_at untuk menilai umur sampel. Perubahan status dicatat pada log Core. Tidak ada pesan yang dikirim ke layanan luar.
+
+| Komponen | Pemeriksaan | Tindakan |
+|---|---|---|
+| PostgreSQL | Ping setiap 10 detik | Periksa container db, volume dan soket. Jalankan kembali layanan database jika berhenti. Tunggu sampel baru. |
+| Storage lokal | Direktori yang dibuka masih cocok dengan lokasinya, izin akses dan ruang kosong setiap 10 detik | Verifikasi volume asli dan izin. Jika direktori diganti, pastikan volume yang benar sudah terpasang sebelum memulai ulang Core. |
+| S3 | HeadBucket saat mulai dan sekitar sekali per menit jika dikonfigurasi | Periksa konektivitas, TLS, bucket dan izin HeadBucket. Penyedia dapat mengenakan biaya permintaan. S3 nonaktif tidak menandakan gangguan. |
+
+Pemeriksaan direktori tidak menulis berkas. HeadBucket tidak menguji unggah atau pemulihan. Verifikasi secara berkala dengan data sintetis dan tujuan terpisah. Jika COMMIT dibatalkan atau koneksi terputus saat menulis, periksa keadaan data sebelum mengulang operasi. Pertahankan volume dan rahasia saat memulihkan layanan.

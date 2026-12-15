@@ -35,4 +35,10 @@ except HTTPError as error:
     assert error.code == 403
 else:
     raise AssertionError("Non-local host accepted")
+try:
+    urlopen(Request(base + "/studio/readiness", headers={"Host": "other.invalid"}), timeout=5)
+except HTTPError as error:
+    assert error.code == 403
+else:
+    raise AssertionError("Non-local readiness exposed")
 print("Studio passed")

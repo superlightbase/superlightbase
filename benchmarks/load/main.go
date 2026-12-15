@@ -180,9 +180,15 @@ func main() {
 	roots := x509.NewCertPool()
 	check(roots.AppendCertsFromPEM(pem))
 	client = &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}, MaxIdleConnsPerHost: 100, MaxIdleConns: 100}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	if len(os.Args) == 2 && os.Args[1] == "--sustained" {
+	if len(os.Args) == 2 && (os.Args[1] == "--sustained" || os.Args[1] == "--soak") {
 		rounds = 20
-		parallel(100, crud)
+		stages := 1
+		if os.Args[1] == "--soak" {
+			stages = 5
+		}
+		for range stages {
+			parallel(100, crud)
+		}
 		return
 	}
 	check(len(os.Args) == 1)

@@ -8,8 +8,8 @@ import tempfile
 import time
 import urllib.request
 
-if sys.argv[1:] not in ([], ["--sustained"]):
-    raise SystemExit("Usage: measure.py [--sustained]")
+if sys.argv[1:] not in ([], ["--sustained"], ["--soak"]):
+    raise SystemExit("Usage: measure.py [--sustained | --soak]")
 root = Path.cwd()
 if root.parent != Path("/tmp") or not root.name.startswith("slb-load."):
     raise SystemExit("Requires an isolated test stack")
@@ -52,7 +52,7 @@ with tempfile.TemporaryFile(mode="w+") as output:
             raise SystemExit(p.returncode)
     output.seek(0)
     stages = [json.loads(line) for line in output]
-    if len(stages) != (1 if sys.argv[1:] else 5):
+    if len(stages) != (1 if sys.argv[1:] == ["--sustained"] else 5):
         raise SystemExit("Incomplete benchmark")
 result = {"seconds": elapsed, "stages": stages, "containers": {}}
 for name, folder in services.items():
