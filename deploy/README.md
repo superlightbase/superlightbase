@@ -1,4 +1,4 @@
-# Superlightbase 0.9.9 di Docker
+# Superlightbase 1.0.0 di Docker
 
 Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
 
@@ -85,13 +85,13 @@ Pemeriksaan mendalam memakai hasil terakhir. Status ok menghasilkan HTTP 200. Se
 
 Pemeriksaan direktori tidak menulis berkas. HeadBucket tidak menguji unggah atau pemulihan. Verifikasi secara berkala dengan data sintetis dan tujuan terpisah. Jika COMMIT dibatalkan atau koneksi terputus saat menulis, periksa keadaan data sebelum mengulang operasi. Pertahankan volume dan rahasia saat memulihkan layanan.
 
-## Upgrade dan rollback 0.9.8 ↔ 0.9.9
+## Upgrade dan rollback 0.9.9 ↔ 1.0.0
 
 Jalankan perintah dari direktori instalasi yang sama dan pertahankan nama proyek Compose. Verifikasi checksum dari sumber tepercaya sebelum ekstraksi. Siapkan backup database dan Storage yang sudah diuji, salinan rahasia di lokasi privat, serta paket versi sebelumnya. Pastikan .env, deploy/secrets, volume, konfigurasi khusus dan nama proyek tercatat. Jangan menghapus volume ketika mengganti versi.
 
 1. Ekstrak paket tujuan ke direktori staging kosong. Tinjau perbedaan compose.yaml, Dockerfile dan deploy/ dengan instalasi aktif. Pertahankan perubahan konfigurasi lokal yang diperlukan.
-2. Salin hanya berkas paket tujuan yang sudah ditinjau ke direktori aktif. Untuk 0.9.9 pastikan deploy/preflight.py ikut disalin. Skrip up.sh memeriksa checksum biner dan konfigurasi Compose sebelum membuat rahasia. Jika volume sudah ada tetapi rahasia hilang, pulihkan berkas asli dari backup.
-3. Jalankan `sh deploy/up.sh`, kemudian `python3 deploy/verify.py 127.0.0.1 --expected-version 0.9.9`. Ganti alamat sesuai SLB_HOST. Periksa data contoh milik pengguna dan status Storage dari Studio.
-4. Jika perlu kembali ke 0.9.8, ulangi dengan paket asli 0.9.8 dan konfigurasi lama. Versi tersebut memakai `python3 deploy/verify.py 127.0.0.1` tanpa opsi versi. Pastikan output bertuliskan 0.9.8. Simpan log dan verifikasi sesi serta data sebelum membuka kembali akses.
+2. Salin hanya berkas paket tujuan yang sudah ditinjau ke direktori aktif. Untuk 1.0.0 pastikan deploy/preflight.py ikut disalin. Skrip up.sh memeriksa checksum biner dan konfigurasi Compose sebelum membuat rahasia. Jika volume sudah ada tetapi rahasia hilang, pulihkan berkas asli dari backup.
+3. Jalankan `sh deploy/up.sh`, kemudian `python3 deploy/verify.py 127.0.0.1 --expected-version 1.0.0`. Ganti alamat sesuai SLB_HOST. Periksa data contoh milik pengguna dan status Storage dari Studio.
+4. Jika perlu kembali ke 0.9.9, ulangi dengan paket asli 0.9.9 dan konfigurasi lama. Jalankan `python3 deploy/verify.py 127.0.0.1 --expected-version 0.9.9`. Pastikan output bertuliskan 0.9.9. Simpan log dan verifikasi sesi serta data sebelum membuka kembali akses.
 
 Prosedur ini khusus pasangan versi di atas dengan migrasi identik. Jika versi lain mengubah skema, uji kompatibilitas dan pemulihan data di lingkungan terpisah dahulu. Skrip pemeriksaan awal tidak mendeteksi semua ketidaksesuaian isi kredensial dan bukan pengganti backup.

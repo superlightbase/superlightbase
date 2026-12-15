@@ -22,7 +22,7 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "0.9.9"
+const Version = "1.0.0"
 
 func Run(ctx context.Context, cfg config.Config) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)

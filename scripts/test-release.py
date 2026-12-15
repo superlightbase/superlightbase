@@ -43,7 +43,11 @@ def package(path, version, target=None):
             file.chmod(0o755 if name.startswith("bin/slb-") or name.endswith(".sh") else 0o644)
 
 
+PREVIOUS = {"0.9.9": "0.9.8", "1.0.0": "0.9.9"}
+
+
 def drill(candidate, version, previous):
+    prior = PREVIOUS.get(version)
     project = "slbrc" + secrets.token_hex(8)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SLB_", "COMPOSE_"))}
     env["COMPOSE_PROJECT_NAME"] = project
@@ -77,7 +81,7 @@ def drill(candidate, version, previous):
         (root / "check.py").write_bytes((root / "deploy/verify.py").read_bytes())
         try:
             if previous:
-                boot(previous, "0.9.8")
+                boot(previous, prior)
             else:
                 boot(candidate, version)
             key = (root / "deploy/secrets/api_key").read_text().strip()
@@ -95,7 +99,7 @@ def drill(candidate, version, previous):
                     raise ValueError("App key changed")
             verify_data()
             if previous:
-                for archive, tag in ((candidate, version), (previous, "0.9.8"), (candidate, version)):
+                for archive, tag in ((candidate, version), (previous, prior), (candidate, version)):
                     boot(archive, tag)
                     verify_data()
             folder = root / "deploy/secrets"
@@ -115,7 +119,7 @@ def drill(candidate, version, previous):
         finally:
             if (root / "compose.override.yaml").exists():
                 run("docker", "compose", "-p", project, "down", "--volumes")
-                for tag in ({version, "0.9.8"} if previous else {version}):
+                for tag in ({version, prior} if previous else {version}):
                     subprocess.run(["docker", "image", "rm", project + "/core:" + tag],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -124,16 +128,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--previous", type=Path, help="Trusted 0.9.8 package")
+    parser.add_argument("--previous", type=Path, help="Trusted previous deployment package")
     parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         parser.error("Expected a numeric release version")
     package(args.archive, args.version)
     if args.previous:
-        if args.version != "0.9.9":
-            parser.error("This rollback drill supports 0.9.8 and 0.9.9 only")
-        package(args.previous, "0.9.8")
+        if args.version not in PREVIOUS:
+            parser.error("No supported rollback pair for this version")
+        package(args.previous, PREVIOUS[args.version])
     if not args.check_only:
         drill(args.archive, args.version, None)
         if args.previous:

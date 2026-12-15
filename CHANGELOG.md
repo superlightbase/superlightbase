@@ -1,6 +1,15 @@
 # Changelog
 
-These entries summarize development milestones. The current candidate is 0.9.9. Earlier versions are listed for context and may not have published GitHub releases.
+## 1.0.0
+
+- Core packages the PostgreSQL REST API, authentication, Realtime, Storage and Studio in one executable for Linux ARM64 and AMD64.
+- The JavaScript SDK remains at 0.8.3. The Superlightbase agent skill is packaged separately with Core 1.0.0.
+- Added a two-hour Raspberry Pi endurance test with session rotation. The [recorded results](benchmarks/load/results/0.9.9/endurance.md) are for 0.9.9.
+- Fixed the isolated benchmark setup to include deployment preflight checks. Added a 0.9.9 to 1.0.0 upgrade and rollback drill.
+
+The API and database schema are unchanged from 0.9.9. Review the [deployment guide](deploy/README.md) before upgrading.
+
+Earlier development milestones may not have corresponding GitHub releases.
 
 ## 0.9.9 — Release candidate
 

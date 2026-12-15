@@ -17,7 +17,7 @@ sh scripts/test-core.sh
 
 The integration suite creates a disposable PostgreSQL cluster and uses loopback connections. Keep development and production credentials out of test environments. The full `sh scripts/release-check.sh` suite also needs zip and shasum. It exercises session handling, mail, OAuth, MFA, webhooks, recovery and pagination.
 
-For a release candidate, use the [Docker test instructions](README.id.md#kandidat-rilis-099) on a disposable Linux host. Only run trusted archives. These tests start and remove their own containers and volumes.
+For a release candidate, use the [Docker test instructions](README.id.md#core-100-dan-verifikasi-paket) on a disposable Linux host. Only run trusted archives. These tests start and remove their own containers and volumes.
 
 ## Pull requests
 

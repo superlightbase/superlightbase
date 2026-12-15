@@ -6,9 +6,9 @@ work=$(mktemp -d /tmp/slb-load.XXXXXXXX)
 echo "$work"
 cp compose.yaml "$work/"
 mkdir "$work/deploy"
-cp deploy/Caddyfile deploy/init-db.sh deploy/core.json deploy/up.sh "$work/deploy/"
+cp deploy/Caddyfile deploy/init-db.sh deploy/core.json deploy/preflight.py deploy/up.sh "$work/deploy/"
 cp bin/slb-load "$work/load"
-cp benchmarks/load/recovery.py benchmarks/load/measure.py benchmarks/load/seed.py examples/notes.sql "$work/"
+cp benchmarks/load/endurance.py benchmarks/load/recovery.py benchmarks/load/measure.py benchmarks/load/seed.py examples/notes.sql "$work/"
 cd "$work"
 project="slbload$(basename "$work" | cut -d. -f2 | tr A-Z a-z)"
 echo "$project" > project

@@ -5,7 +5,13 @@
 
 A self-hosted PostgreSQL backend for small servers and Raspberry Pi. The Go executable serves the API and **Superlightbase Studio**, a browser interface for managing your database, users, files and service health.
 
-**Release candidate 0.9.9** · [Bahasa Indonesia](README.id.md) · [Changelog](CHANGELOG.md) · [Deployment](deploy/README.md)
+**Core 1.0.0** · [Documentation](https://superlightbase.github.io/docs/) · [Bahasa Indonesia](README.id.md) · [Changelog](CHANGELOG.md) · [Deployment](deploy/README.md)
+
+## Install a release
+
+For Linux ARM64 or AMD64, use the deployment archive from [GitHub Releases](https://github.com/superlightbase/superlightbase/releases). Verify it against the trusted SHA256SUMS file before extracting it into an empty private directory. The archive includes both architectures. Docker Compose selects the appropriate binary. Skip the source build and follow the [Docker steps](#deploy-with-docker-compose).
+
+Upgrading from 0.9.9 requires no schema migration. Back up the database, files and secrets first. Preserve the Compose project name and volumes. See the [upgrade and rollback guide](deploy/README.md). The [two-hour Raspberry Pi test](benchmarks/load/results/0.9.9/endurance.md) used the 0.9.9 candidate.
 
 ## Run locally
 
@@ -41,11 +47,11 @@ Keep the admin token and application key on trusted machines. Studio exposes som
 
 ## Deploy with Docker Compose
 
-On Linux ARM64 or AMD64, build from source as above and run the following commands from the repository root. Docker provides PostgreSQL and the HTTPS gateway for this installation.
+On Linux ARM64 or AMD64, run these commands from the extracted release directory or from the repository root after building from source. Docker provides PostgreSQL and the HTTPS gateway for this installation.
 
 ```sh
 sh deploy/up.sh
-python3 deploy/verify.py 127.0.0.1 --expected-version 0.9.9
+python3 deploy/verify.py 127.0.0.1 --expected-version 1.0.0
 curl --cacert deploy/ca.crt https://127.0.0.1:8443/health
 ```
 

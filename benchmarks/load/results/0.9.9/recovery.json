@@ -1,0 +1,6 @@
+{
+  "core_restart_seconds": 1.16,
+  "db_detection_seconds": 8.66,
+  "db_recovery_seconds": 10.04,
+  "session_preserved": true
+}

@@ -10,7 +10,7 @@ body:
     id: environment
     attributes:
       label: Version and environment
-      placeholder: Core 0.9.9, Linux ARM64, PostgreSQL 17, Docker Compose
+      placeholder: Core 1.0.0, Linux ARM64, PostgreSQL 17, Docker Compose
     validations:
       required: true
   - type: textarea

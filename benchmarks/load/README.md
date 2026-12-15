@@ -1,3 +1,21 @@
+# Superlightbase 0.9.9 RC · Raspberry Pi 4
+
+[Uji dua jam](results/0.9.9/endurance.md) menyelesaikan 1.040.000 permintaan dan 1.700 pembaruan token. Laju rata-rata termasuk rotasi sesi dan jeda pemeriksaan mencapai 143,28 permintaan/detik.
+
+[Hasil uji singkat dan data pengukuran](results/0.9.9/README.md) mencakup uji bertahap, 50.000 permintaan berkelanjutan, 84 peristiwa Realtime dan pemulihan dengan sesi yang sama. Pada 100 pengguna, uji berkelanjutan mencapai 146,6 permintaan/detik dengan P95 per putaran 1.120–1.178 ms.
+
+Untuk mengulang, siapkan proyek terpisah sesuai bagian [Mengulang pengukuran](#mengulang-pengukuran). Setelah akun siap, jalankan dari direktori sementara yang dicetak prepare.sh, sebelum membersihkan proyek.
+
+```sh
+python3 measure.py > ramp.json &&
+python3 measure.py --soak > soak.json &&
+python3 recovery.py > recovery.json
+```
+
+Langkah terakhir menghentikan Core dan PostgreSQL **uji** secara bergantian. Salin ketiga JSON sebelum membersihkan proyek. Jangan salin berkas sesi atau kunci.
+
+---
+
 # Superlightbase 0.9.8 · Pemulihan dan beban berkelanjutan
 
 Pada 15 Desember 2026, proyek Docker terpisah di Raspberry Pi 4 ARM64 menjalankan lima tahap berurutan melalui Caddy HTTPS. Klien Go dan server berada di Pi yang sama. Ada 100 pengguna sintetis, pool 6 koneksi, JWT dan RLS, dengan 20 siklus pemeriksaan identitas dan CRUD per pengguna per tahap. [Hasil beban](results/0.9.8/soak.json) memuat semua 50.000 permintaan dalam 341,77 detik. Klien berhenti jika status HTTP atau isi hasil tidak sesuai.
@@ -85,6 +103,26 @@ Masing-masing klien menunggu READY, mengukur dari permintaan tulis sampai INSERT
 | Caddy | 27,74% | 70,95 MiB | 75,02 MiB | 68,18 MiB |
 
 CPU cgroup v2 memakai acuan 100% per inti. Docker Stats menunjukkan 0 B untuk memori. Pengukuran menjumlahkan RSS proses dalam tiap container setiap 200 ms. Memori bersama PostgreSQL dapat terhitung berulang. Puncak tiap container dapat terjadi pada waktu berbeda. Angka ini tidak menunjukkan penghematan RAM fisik total. Durasi sekitar 30 detik per putaran dan klien ikut memakai CPU Pi. Kondisi awal berbeda setelah pendaftaran akun atau restart Core.
+
+## Uji daya tahan dua jam pada Raspberry Pi
+
+Bangun klien Linux ARM64 dan siapkan image Core lokal seperti pada bagian Mengulang pengukuran. Gunakan Docker lokal dengan context default, cgroup v2, Python 3, vcgencmd dan sensor thermal_zone0. Pastikan port loopback 18443 dan 28090 kosong.
+
+```sh
+SLB_LOAD_ENDURANCE=1 sh benchmarks/load/prepare.sh
+```
+
+Masuk ke direktori sementara yang dicetak pada baris pertama. Setelah 100 akun selesai dibuat, segera jalankan perintah berikut. Gunakan proyek baru untuk setiap percobaan.
+
+```sh
+python3 endurance.py
+```
+
+Skrip menjalankan putaran 10.000 permintaan HTTPS dengan 100 pengguna. Putaran terakhir diselesaikan meskipun waktu sudah melewati dua jam. Di antara putaran, setelah sedikitnya enam menit, skrip merotasi token seluruh pengguna dan memeriksa ID yang dikembalikan. Waktu total mencakup jeda ini. Setiap putaran menyimpan metrik agregat ke `endurance.jsonl`. Jika proses gagal, berkas hanya memuat putaran yang sudah selesai.
+
+Skrip memeriksa suhu dan indikator daya kira-kira setiap lima detik selama beban. Uji berhenti jika suhu mencapai 80 °C, ada bit pembatasan aktif, sisa ruang /tmp di bawah 128 MiB, atau satu putaran melewati 240 detik. Status dan jumlah restart container diperiksa setelah setiap putaran. Batas ini adalah pilihan pengujian. Pantau juga kapasitas volume Docker di host.
+
+Salin hanya `endurance.jsonl`. Berkas `rotation` dan `sessions` berisi token sementara. Bersihkan proyek dan direktori sesuai langkah di bawah meskipun uji gagal. Jalankan `python3 -B benchmarks/load/test_endurance.py` dari akar repositori untuk menguji pemeriksaan lokal tanpa menghubungi Pi.
 
 ## Mengulang pengukuran
 
