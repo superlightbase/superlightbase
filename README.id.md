@@ -51,6 +51,12 @@ Verifikasi X-SLB-Signature dengan [helper Python](skills/superlightbase/scripts/
 
 ## SDK JavaScript dan TypeScript 0.8.3
 
+Pasang [@superlightbase/sdk](https://www.npmjs.com/package/@superlightbase/sdk) dari direktori aplikasi Anda.
+
+```sh
+npm install @superlightbase/sdk
+```
+
 [Panduan SDK](packages/sdk/README.md) mencakup Database, RPC, Auth, Storage dan Realtime. Paket ESM berjalan di Node.js 22.12+ dan browser modern. Simpan API key di server.
 
 Gunakan `client.auth.manageSession(session)` untuk rotasi JWT otomatis dan `onAuthStateChange`. Penyimpanan sesi bersifat opsional. Untuk pemulihan data gunakan `subscribe({reconnect:true, snapshot:true})` dan tangani event SNAPSHOT. Core 0.8.2 menerima `snapshot: true` di pesan awal Realtime dan menyertakan records pada READY sesuai RLS dalam transaksi yang sama. Klien lama tetap menerima format sebelumnya.

@@ -1,6 +1,16 @@
 # Superlightbase SDK 0.8.3
 
-Klien ESM JavaScript dengan deklarasi TypeScript untuk Core 0.8.2. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
+Klien ESM JavaScript dengan deklarasi TypeScript untuk Superlightbase Core. Gunakan Node.js 22.12+ atau browser modern dari origin Core yang sama. SDK memakai fetch dan WebSocket bawaan. Gunakan HTTPS di luar pengembangan lokal.
+
+## Instalasi dari npm
+
+Jalankan perintah berikut dari direktori aplikasi.
+
+```sh
+npm install @superlightbase/sdk
+```
+
+Lihat [contoh autentikasi dan catatan pribadi](https://superlightbase.github.io/id/docs/#auth) untuk Core 1.0.0.
 
 ## Instalasi lokal
 

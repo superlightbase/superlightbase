@@ -13,6 +13,16 @@ For Linux ARM64 or AMD64, use the deployment archive from [GitHub Releases](http
 
 Upgrading from 0.9.9 requires no schema migration. Back up the database, files and secrets first. Preserve the Compose project name and volumes. See the [upgrade and rollback guide](deploy/README.md). The [two-hour Raspberry Pi test](benchmarks/load/results/0.9.9/endurance.md) used the 0.9.9 candidate.
 
+## JavaScript and TypeScript
+
+Install [@superlightbase/sdk](https://www.npmjs.com/package/@superlightbase/sdk) in your application directory.
+
+```sh
+npm install @superlightbase/sdk
+```
+
+The ESM client includes TypeScript declarations. See the [private notes example](https://superlightbase.github.io/docs/#auth) for sign-in and row-level security. Keep application keys on the server.
+
 ## Run locally
 
 Use a dedicated PostgreSQL database. The first start applies database migrations. Use a local development account with permission to create databases, schemas and roles. Install Go as specified in [go.mod](go.mod), Node.js 22.12 or later, npm and PostgreSQL with its command-line tools.
