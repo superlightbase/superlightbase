@@ -1,0 +1,63 @@
+name: Publish Core image
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: publish-core-image
+
+jobs:
+  publish:
+    if: github.repository == 'superlightbase/superlightbase' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      IMAGE: ghcr.io/superlightbase/core
+      VERSION: '1.0.0'
+      REVISION: 3a3942bd834af8a47eab71bd03c3dd5810e4c106
+      ARCHIVE_SHA256: f1654daf64a3814891ff4606f1b13c6c59cabf8b8be781067c4b839627ea7fb8
+    steps:
+      - name: Verify release archive and Linux binaries
+        run: |
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/superlightbase-deploy-$VERSION.tar.gz" -o release.tar.gz
+          echo "$ARCHIVE_SHA256  release.tar.gz" | sha256sum -c -
+          mkdir release
+          tar -xzf release.tar.gz -C release
+          (cd release/bin && sha256sum -c SHA256SUMS)
+          test "$(release/bin/slb-linux-amd64 --version)" = "slb version $VERSION"
+      - name: Sign in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build both platforms from the release Dockerfile
+        run: |
+          docker buildx create --use --driver docker-container
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=Apache-2.0" \
+            --label "org.opencontainers.image.description=Self-hosted PostgreSQL backend with Superlightbase Studio" \
+            --provenance=false --metadata-file build.json \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" release
+      - name: Verify both image binaries before publishing tags
+        run: |
+          digest=$(jq -er '."containerimage.digest"' build.json)
+          for arch in amd64 arm64; do
+            docker pull --platform "linux/$arch" "$IMAGE@$digest"
+            cid=$(docker create --platform "linux/$arch" "$IMAGE@$digest" --version)
+            docker cp "$cid:/usr/local/bin/slb" "slb-$arch"
+            docker rm -v "$cid"
+            cmp "slb-$arch" "release/bin/slb-linux-$arch"
+          done
+          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:latest" "$IMAGE@$digest"
+          for tag in "$VERSION" latest; do
+            test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$digest"
+          done
+          echo "$IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign out
+        if: always()
+        run: docker logout ghcr.io
