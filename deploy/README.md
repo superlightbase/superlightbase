@@ -1,6 +1,6 @@
 # Superlightbase 1.0.0 di Docker
 
-Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
+Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit untuk build lokal, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
 
 ## Installer untuk host baru
 
@@ -16,6 +16,19 @@ Untuk instalasi kedua, gunakan nama proyek unik, direktori baru dan port berbeda
 ```sh
 python3 -I install.py --project slb-demo --dir "$HOME/slb-demo" --https-port 28443 --studio-port 28090
 ```
+
+## Image Core dari GitHub Container Registry
+
+Untuk instalasi baru tanpa build lokal, gunakan `python3 -I install.py --ghcr`. Installer tetap mengunduh arsip yang diverifikasi untuk konfigurasi Compose, PostgreSQL, gateway dan skrip pemeriksaan. Opsi ini memasang image berdasarkan digest indeks Linux ARM64 dan AMD64. Tinjau kembali digest dan konfigurasi Compose saat upgrade.
+
+Untuk memeriksa image secara terpisah, jalankan perintah berikut tanpa login.
+
+```sh
+docker pull ghcr.io/superlightbase/core:1.0.0
+docker run --rm --network none ghcr.io/superlightbase/core:1.0.0 --version
+```
+
+Tag `latest` dapat berubah. Image Core memerlukan PostgreSQL, konfigurasi dan volume yang disiapkan oleh Compose untuk menjalankan server.
 
 ## Instalasi manual
 

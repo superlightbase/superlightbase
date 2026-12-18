@@ -23,6 +23,18 @@ class InstallerTests(unittest.TestCase):
                              "}:28444:8443", "127.0.0.1:18090/health"):
                 self.assertIn(fragment, data)
 
+    def test_registry_image(self):
+        source = (Path(__file__).resolve().parents[1] / "compose.yaml").read_text()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "compose.yaml"
+            path.write_text(source)
+            install.configure(path, "demo", 28444, 28191, ghcr=True)
+            data = path.read_text()
+            self.assertIn("image: " + install.GHCR_IMAGE, data)
+            self.assertRegex(install.GHCR_IMAGE, r"^ghcr\.io/superlightbase/core@sha256:[0-9a-f]{64}$")
+            self.assertNotIn("build:", data)
+            self.assertIn("127.0.0.1:28191:18090", data)
+
     def test_checksum(self):
         def download(args, **kwargs):
             Path(args[args.index("-o")+1]).write_bytes(b"bad archive")

@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 VERSION = "1.0.0"
+GHCR_IMAGE = "ghcr.io/superlightbase/core@sha256:f063b5be0dbf6e6540965536899f86f3bd315041750b3901ee75b0fc718766e0"
 SHA256 = "f1654daf64a3814891ff4606f1b13c6c59cabf8b8be781067c4b839627ea7fb8"
 URL = (f"https://github.com/superlightbase/superlightbase/releases/download/"
        f"v{VERSION}/superlightbase-deploy-{VERSION}.tar.gz")
@@ -53,7 +54,7 @@ def check_host(project, ports):
             probe.bind(("127.0.0.1", port))
 
 
-def configure(path, project, https, studio):
+def configure(path, project, https, studio, ghcr=False):
     data = path.read_text()
     for old, new in [
         ("name: superlightbase\n", f"name: {project}\n"),
@@ -63,6 +64,10 @@ def configure(path, project, https, studio):
     ]:
         require(data.count(old) == 1, "Unexpected Compose layout.")
         data = data.replace(old, new)
+    if ghcr:
+        local = f"image: {project}/core:{VERSION}\n    build:\n      context: .\n"
+        require(data.count(local) == 1, "Unexpected Core build configuration.")
+        data = data.replace(local, f"image: {GHCR_IMAGE}\n")
     path.write_text(data)
 
 
@@ -72,6 +77,7 @@ def main():
     parser.add_argument("--dir", type=Path)
     parser.add_argument("--https-port", type=int, default=8443)
     parser.add_argument("--studio-port", type=int, default=18090)
+    parser.add_argument("--ghcr", action="store_true", help="Pull the pinned Core image instead of building locally")
     parser.add_argument("--check", action="store_true", help="Only check host and destination")
     args = parser.parse_args()
     require(re.fullmatch("[a-z][a-z0-9-]{0,47}", args.project), "Invalid project name.")
@@ -99,7 +105,7 @@ def main():
         target.mkdir(mode=0o700)
         subprocess.run(["tar", "-xzf", str(archive), "-C", str(target)], check=True)
         os.chdir(target)
-        configure(Path("compose.yaml"), args.project, args.https_port, args.studio_port)
+        configure(Path("compose.yaml"), args.project, args.https_port, args.studio_port, args.ghcr)
     print(f"Starting {args.project}. Keep {target} and deploy/secrets private.", flush=True)
     subprocess.run(["sh", "deploy/up.sh"], check=True)
     subprocess.run(["python3", "deploy/verify.py", "127.0.0.1", "--expected-version", VERSION,

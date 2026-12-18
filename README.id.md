@@ -6,10 +6,12 @@ Untuk contoh Raspberry Pi, ganti alamat dokumentasi 192.0.2.10 dengan alamat per
 
 ## Instalasi Linux satu perintah
 
-Untuk instalasi baru di Linux ARM64 atau AMD64, termasuk Raspberry Pi OS 64-bit, siapkan Docker Engine dengan BuildKit, Compose yang mendukung `up --wait-timeout`, Bash, Python 3.9+, curl, OpenSSL, tar dan sha256sum. Sediakan sedikitnya 2 GB ruang kosong di luar kebutuhan data. Jalankan dengan akun yang memiliki akses Docker. [Tinjau skrip](scripts/install.py) sebelum menjalankannya.
+Untuk instalasi baru di Linux ARM64 atau AMD64, termasuk Raspberry Pi OS 64-bit, siapkan Docker Engine, Compose yang mendukung `up --wait-timeout`, Bash, Python 3.9+, curl, OpenSSL, tar dan sha256sum. Sediakan sedikitnya 2 GB ruang kosong di luar kebutuhan data. Jalankan dengan akun yang memiliki akses Docker. [Tinjau skrip](scripts/install.py) sebelum menjalankannya.
+
+Gunakan [image resmi GHCR](https://github.com/orgs/superlightbase/packages/container/package/core) untuk Linux ARM64 dan AMD64. Installer mengunci digest kedua arsitektur. Hilangkan `--ghcr` jika ingin membangun image Core secara lokal dengan BuildKit.
 
 ```sh
-bash -o pipefail -c 'curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py | python3 -I -'
+bash -o pipefail -c 'curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py | python3 -I - --ghcr'
 ```
 
 Installer memeriksa SHA-256 arsip dan memasang Core 1.0.0 beserta PostgreSQL di `~/superlightbase`. Akses awal terbatas pada perangkat itu sendiri. Buka [Studio](http://127.0.0.1:18090/) atau gunakan terowongan SSH. API HTTPS memakai port 8443. Dari direktori instalasi, jalankan `docker compose exec -T core slb admin-token` untuk akses admin sementara.
