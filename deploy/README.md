@@ -2,7 +2,22 @@
 
 Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
 
-## Instalasi
+## Installer untuk host baru
+
+Lihat [instalasi satu perintah](https://github.com/superlightbase/superlightbase/blob/main/README.id.md#instalasi-linux-satu-perintah). Untuk meninjau skrip dan memeriksa host tanpa membuat proyek, unduh ke direktori kosong lalu jalankan pemeriksaan berikut.
+
+```sh
+curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py -o install.py
+python3 -I install.py --check
+```
+
+Untuk instalasi kedua, gunakan nama proyek unik, direktori baru dan port berbeda. Contoh berikut menyimpan pengaturan di compose.yaml. Pertahankan nama proyek, port serta nama image khusus jika melakukan upgrade manual.
+
+```sh
+python3 -I install.py --project slb-demo --dir "$HOME/slb-demo" --https-port 28443 --studio-port 28090
+```
+
+## Instalasi manual
 
 Dari checkout sumber, jalankan `sh scripts/build-core.sh` untuk membangun dua biner sebelum menyalin paket ke server. Arsip rilis sudah berisi keduanya. Jalankan semua perintah dari direktori yang berisi `compose.yaml`. Dockerfile memilih biner melalui TARGETARCH. Image PostgreSQL dan Caddy dikunci dengan digest indeks multiarsitektur.
 

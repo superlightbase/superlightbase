@@ -16,6 +16,7 @@ fi
 go vet ./...
 go test -race ./...
 python3 -B scripts/test-preflight.py
+python3 -B scripts/test-installer.py
 python3 -B benchmarks/load/test_endurance.py
 SLB_TEST_SDK=1 SLB_TEST_MAIL=1 SLB_TEST_MFA=1 SLB_TEST_OAUTH=1 SLB_TEST_PAGES=1 SLB_TEST_RECOVERY=1 sh scripts/test-core.sh
 python3 scripts/test-webhooks.py

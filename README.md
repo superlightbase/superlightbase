@@ -7,6 +7,18 @@ A self-hosted PostgreSQL backend for small servers and Raspberry Pi. The Go exec
 
 **Core 1.0.0** · [Documentation](https://superlightbase.github.io/docs/) · [Bahasa Indonesia](README.id.md) · [Changelog](CHANGELOG.md) · [Deployment](deploy/README.md)
 
+## One-command Linux installation
+
+For a fresh ARM64 or AMD64 host, install Docker Engine with BuildKit and Compose supporting `up --wait-timeout`, Bash, Python 3.9+, curl, OpenSSL, tar and sha256sum. Allow at least 2 GB of free space plus room for data. Run as a user with Docker access. [Review the installer](scripts/install.py) before running it.
+
+```sh
+bash -o pipefail -c 'curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py | python3 -I -'
+```
+
+This installs Core 1.0.0 and PostgreSQL in a new Compose project under `~/superlightbase`. The installer checks the release archive against its pinned SHA-256. Open [Studio](http://127.0.0.1:18090/) on the host or use an SSH tunnel. The HTTPS API listens on loopback port 8443. Run `docker compose exec -T core slb admin-token` from the installation directory for temporary admin access.
+
+Existing projects and directories are refused. If startup fails after extraction, preserve the directory and secrets and check `docker compose ps` there. For upgrades, use the [deployment guide](deploy/README.md).
+
 ## Install a release
 
 For Linux ARM64 or AMD64, use the deployment archive from [GitHub Releases](https://github.com/superlightbase/superlightbase/releases). Verify it against the trusted SHA256SUMS file before extracting it into an empty private directory. The archive includes both architectures. Docker Compose selects the appropriate binary. Skip the source build and follow the [Docker steps](#deploy-with-docker-compose).

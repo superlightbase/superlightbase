@@ -4,6 +4,18 @@
 
 Untuk contoh Raspberry Pi, ganti alamat dokumentasi 192.0.2.10 dengan alamat perangkat Anda. Sebelum menjalankan studio-emulator.py, gunakan argumen --host atau atur variabel lingkungan SLB_EMULATOR_HOST.
 
+## Instalasi Linux satu perintah
+
+Untuk instalasi baru di Linux ARM64 atau AMD64, termasuk Raspberry Pi OS 64-bit, siapkan Docker Engine dengan BuildKit, Compose yang mendukung `up --wait-timeout`, Bash, Python 3.9+, curl, OpenSSL, tar dan sha256sum. Sediakan sedikitnya 2 GB ruang kosong di luar kebutuhan data. Jalankan dengan akun yang memiliki akses Docker. [Tinjau skrip](scripts/install.py) sebelum menjalankannya.
+
+```sh
+bash -o pipefail -c 'curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py | python3 -I -'
+```
+
+Installer memeriksa SHA-256 arsip dan memasang Core 1.0.0 beserta PostgreSQL di `~/superlightbase`. Akses awal terbatas pada perangkat itu sendiri. Buka [Studio](http://127.0.0.1:18090/) atau gunakan terowongan SSH. API HTTPS memakai port 8443. Dari direktori instalasi, jalankan `docker compose exec -T core slb admin-token` untuk akses admin sementara.
+
+Installer menolak direktori dan proyek yang sudah ada. Jika startup gagal setelah ekstraksi, pertahankan direktori dan rahasia lalu periksa `docker compose ps` di sana. Untuk upgrade ikuti [panduan deployment](deploy/README.md).
+
 ## Core 1.0.0 dan verifikasi paket
 
 Untuk instalasi baru, lihat [panduan Docker](deploy/README.md). Untuk pengembangan lokal, ikuti [panduan Core](#core-go-100). Versi ini tidak mengubah skema database 0.9.9. Pemeriksaan awal deployment menolak volume lama tanpa berkas rahasia asli, tautan simbolis kredensial serta port database atau Studio yang terekspos.
