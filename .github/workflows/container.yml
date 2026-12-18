@@ -46,9 +46,12 @@ jobs:
       - name: Verify both image binaries before publishing tags
         run: |
           digest=$(jq -er '."containerimage.digest"' build.json)
+          docker buildx imagetools inspect --raw "$IMAGE@$digest" > index.json
           for arch in amd64 arm64; do
-            docker pull --platform "linux/$arch" "$IMAGE@$digest"
-            cid=$(docker create --platform "linux/$arch" "$IMAGE@$digest" --version)
+            child=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' index.json)
+            [[ "$child" =~ ^sha256:[a-f0-9]{64}$ ]]
+            docker pull --platform "linux/$arch" "$IMAGE@$child"
+            cid=$(docker create --platform "linux/$arch" "$IMAGE@$child" --version)
             docker cp "$cid:/usr/local/bin/slb" "slb-$arch"
             docker rm -v "$cid"
             cmp "slb-$arch" "release/bin/slb-linux-$arch"
