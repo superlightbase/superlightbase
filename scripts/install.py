@@ -11,9 +11,9 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "1.0.0"
-GHCR_IMAGE = "ghcr.io/superlightbase/core@sha256:f063b5be0dbf6e6540965536899f86f3bd315041750b3901ee75b0fc718766e0"
-SHA256 = "f1654daf64a3814891ff4606f1b13c6c59cabf8b8be781067c4b839627ea7fb8"
+VERSION = "1.1.0"
+GHCR_IMAGE = "ghcr.io/superlightbase/core@sha256:08ca89da8d02898a737805caf06db70378ded72b85e520a4e3809b412486e9eb"
+SHA256 = "58325cea8c11815a85fae7acc2a85a874772d0c65a407ab6ac9a53e0e36adace"
 URL = (f"https://github.com/superlightbase/superlightbase/releases/download/"
        f"v{VERSION}/superlightbase-deploy-{VERSION}.tar.gz")
 
@@ -113,7 +113,8 @@ def main():
                    check=True)
     print(f"Studio  http://127.0.0.1:{args.studio_port}/")
     print(f"API     https://127.0.0.1:{args.https_port}/")
-    print(f"From {target} run docker compose exec -T core slb admin-token")
+    print(f"From {target} create the first Studio Owner using your email address.")
+    print("docker compose exec core slb studio-admin admin@example.com")
 
 
 if __name__ == "__main__":

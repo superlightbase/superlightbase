@@ -17,7 +17,7 @@ Use the [official GHCR image](https://github.com/orgs/superlightbase/packages/co
 bash -o pipefail -c 'curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py | python3 -I - --ghcr'
 ```
 
-This installs Core 1.0.0 and PostgreSQL in a new Compose project under `~/superlightbase`. The installer checks the release archive against its pinned SHA-256. Open [Studio](http://127.0.0.1:18090/) on the host or use an SSH tunnel. The HTTPS API listens on loopback port 8443. For the pinned 1.0.0 release only, run `docker compose exec -T core slb admin-token` from the installation directory for temporary admin access.
+This installs Core 1.1.0 and PostgreSQL in a new Compose project under `~/superlightbase`. The installer checks the release archive against its pinned SHA-256. Open [Studio](http://127.0.0.1:18090/) on the host or use an SSH tunnel. The HTTPS API listens on loopback port 8443. From the installation directory, run `docker compose exec core slb studio-admin admin@example.com` with your email address. Enter a password when prompted and sign in to Studio.
 
 Existing projects and directories are refused. If startup fails after extraction, preserve the directory and secrets and check `docker compose ps` there. For upgrades, use the [deployment guide](deploy/README.md).
 

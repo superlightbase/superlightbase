@@ -14,7 +14,7 @@ Gunakan [image resmi GHCR](https://github.com/orgs/superlightbase/packages/conta
 bash -o pipefail -c 'curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py | python3 -I - --ghcr'
 ```
 
-Installer memeriksa SHA-256 arsip dan memasang Core 1.0.0 beserta PostgreSQL di `~/superlightbase`. Akses awal terbatas pada perangkat itu sendiri. Buka [Studio](http://127.0.0.1:18090/) atau gunakan terowongan SSH. API HTTPS memakai port 8443. Rilis 1.0.0 masih menggunakan `docker compose exec -T core slb admin-token`. Untuk build dengan migrasi 00016, ikuti bagian Pengelola autentikasi.
+Installer memeriksa SHA-256 arsip dan memasang Core 1.1.0 beserta PostgreSQL di `~/superlightbase`. Akses awal terbatas pada perangkat itu sendiri. Buka [Studio](http://127.0.0.1:18090/) atau gunakan terowongan SSH. API HTTPS memakai port 8443. Dari direktori instalasi, buat Owner pertama dengan `docker compose exec core slb studio-admin admin@example.com`. Ganti alamat contoh dengan email Anda, masukkan kata sandi saat diminta, lalu masuk ke Studio.
 
 Installer menolak direktori dan proyek yang sudah ada. Jika startup gagal setelah ekstraksi, pertahankan direktori dan rahasia lalu periksa `docker compose ps` di sana. Untuk upgrade ikuti [panduan deployment](deploy/README.md).
 
