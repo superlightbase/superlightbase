@@ -76,9 +76,9 @@ if s3:
 db = run("restore",aid,remote=s3)["database"]
 assert db.startswith("slb_restore_")
 assert (root/db/obj["id"]).read_bytes() == payload
-sql = "SELECT (SELECT count(*) FROM slb.sales), (SELECT target FROM slb_storage.files), (SELECT count(*) FROM slb_auth.studio_admin_tokens), (SELECT count(*) FROM slb_auth.sessions), (SELECT count(*) FROM slb_auth.signing_key), (SELECT count(*) FROM slb_auth.app_keys)"
+sql = "SELECT (SELECT count(*) FROM slb.sales), (SELECT target FROM slb_storage.files), (SELECT count(*) FROM slb_auth.studio_admin_tokens), (SELECT count(*) FROM slb_auth.sessions), (SELECT count(*) FROM slb_auth.signing_key), (SELECT count(*) FROM slb_auth.app_keys), (SELECT count(*) FROM slb_auth.studio_admins)"
 out = subprocess.check_output(["psql","-XAt",dsn.replace("dbname=postgres","dbname="+db),"-c",sql],text=True)
-assert out.strip()=="10|local|0|0|0|0",out
+assert out.strip()=="10|local|0|0|0|0|0",out
 assert not call("storage")["files"]
 assert payload not in data and data.startswith(b"age-encryption.org/")
 archive.write_bytes(data[:-1])

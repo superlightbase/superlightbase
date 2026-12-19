@@ -1,4 +1,8 @@
-# Superlightbase 1.0.0 di Docker
+# Superlightbase 1.1.0 di Docker
+
+Untuk memasang versi ini, gunakan arsip deployment 1.1.0 pada instalasi terpisah. Pastikan versi installer sesuai jika menggunakan instalasi satu perintah. Periksa versi dengan `python3 deploy/verify.py 127.0.0.1 --expected-version 1.1.0`.
+
+Migrasi 00016 dan 00017 mengubah autentikasi Studio. Hentikan semua proses Core lama dan cadangkan PostgreSQL, berkas Storage, konfigurasi serta rahasia sebelum migrasi. Jika sudah ada akun dari migrasi 00016, akun tersebut menjadi Owner dan sesi browser lama berakhir. Jika beralih dari 1.0.0, buat Owner pertama dengan `docker compose exec core slb studio-admin admin@example.com` menggunakan alamat Anda. Untuk kembali ke 1.0.0, pulihkan seluruh cadangan sebelum migrasi beserta versi aplikasi yang sesuai. Prosedur rollback 0.9.9 ↔ 1.0.0 di bawah hanya berlaku untuk pasangan versi tersebut.
 
 Paket ini untuk satu mesin Linux ARM64 atau AMD64. Gunakan Docker Engine dengan Compose v2 yang mendukung `up --wait`, BuildKit untuk build lokal, OpenSSL, Python 3 dan sekitar 2 GB ruang kosong ditambah kapasitas untuk data dan backup. Gunakan direktori khusus dengan izin 0700. Pastikan belum ada proyek Compose bernama `superlightbase` pada host untuk instalasi pertama.
 
@@ -24,8 +28,8 @@ Untuk instalasi baru tanpa build lokal, gunakan `python3 -I install.py --ghcr`. 
 Untuk memeriksa image secara terpisah, jalankan perintah berikut tanpa login.
 
 ```sh
-docker pull ghcr.io/superlightbase/core:1.0.0
-docker run --rm --network none ghcr.io/superlightbase/core:1.0.0 --version
+docker pull ghcr.io/superlightbase/core:1.1.0
+docker run --rm --network none ghcr.io/superlightbase/core:1.1.0 --version
 ```
 
 Tag `latest` dapat berubah. Image Core memerlukan PostgreSQL, konfigurasi dan volume yang disiapkan oleh Compose untuk menjalankan server.
@@ -61,7 +65,7 @@ curl --cacert pi-ca.crt https://192.0.2.10:8443/health
 ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:18090:127.0.0.1:18090 pi@192.0.2.10
 ```
 
-Buka Studio pada http://127.0.0.1:18090 selama terowongan aktif. Untuk token admin 15 menit, jalankan `docker compose exec -T core slb admin-token` di direktori instalasi pada host. Tempel hasil hanya di dialog admin Studio yang dimaksud.
+Buka Studio pada http://127.0.0.1:18090 selama terowongan aktif. Untuk image dengan migrasi 00016, buat akun sekali melalui `docker compose exec core slb studio-admin admin@example.com` di direktori instalasi. Ganti alamat contoh dan masukkan kata sandi saat diminta. Rilis 1.0.0 masih memakai `docker compose exec -T core slb admin-token`.
 
 - Gateway meneruskan HTTPS untuk `/health`, `/auth/v1/*`, `/rest/v1/*`, `/storage/v1/*` dan `/realtime/v1`. Studio, metrik, dan `/agent/v1/*` hanya melalui loopback host. Port Core 8090 tetap pada loopback dalam namespace gateway. Jangan menghubungkan container yang tidak dipercaya ke jaringan proyek.
 - PostgreSQL 17 tidak membuka TCP. Core mengakses soket Unix bersama memakai role pemilik database tanpa SUPERUSER, CREATEDB atau CREATEROLE. Pemulihan Studio yang membuat database baru membutuhkan operator PostgreSQL dengan hak tambahan. Verifikasi arsip tersedia dengan konfigurasi bawaan.

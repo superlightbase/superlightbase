@@ -214,7 +214,7 @@ func (b *bridge) metadata(ctx context.Context, r *mcp.CallToolRequest, _ struct{
 		}{}
 	case "list_tables":
 		var v overview
-		err := b.get(ctx, "/studio/overview", "", &v)
+		err := b.get(ctx, "/studio/catalog", "", &v)
 		for i := range v.Tables {
 			v.Tables[i].Columns = nil
 		}
@@ -251,7 +251,7 @@ type tableInput struct {
 
 func (b *bridge) describe(ctx context.Context, _ *mcp.CallToolRequest, in tableInput) (*mcp.CallToolResult, any, error) {
 	var v overview
-	if err := b.get(ctx, "/studio/overview", "", &v); err != nil {
+	if err := b.get(ctx, "/studio/catalog", "", &v); err != nil {
 		return nil, nil, err
 	}
 	for _, t := range v.Tables {

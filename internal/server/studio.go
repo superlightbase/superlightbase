@@ -22,37 +22,40 @@ import (
 var studioFS embed.FS
 
 type sample struct {
-	CPU   float64 `json:"cpu_pct"`
-	RPS   float64 `json:"rps"`
-	Time  int64   `json:"time"`
-	Bytes uint64  `json:"bytes"`
+	P95    float64 `json:"p95_ms"`
+	Errors float64 `json:"error_pct"`
+	CPU    float64 `json:"cpu_pct"`
+	RPS    float64 `json:"rps"`
+	Time   int64   `json:"time"`
+	Bytes  uint64  `json:"bytes"`
 }
 type monitor struct {
 	sync.Mutex
-	checks     checks
-	history    [451]sample
-	next, size int
-	api        *performance
-	lastCPU    float64
-	lastTime   time.Time
-	lastTotal  uint64
-	start      time.Time
+	checks                checks
+	history               [451]sample
+	next, size            int
+	api                   *performance
+	lastCPU               float64
+	lastTime              time.Time
+	lastTotal, lastErrors uint64
+	start                 time.Time
 }
 
 func (m *monitor) record() {
 	now := time.Now()
 	cpu := cpuSeconds()
-	m.api.mu.Lock()
-	total := m.api.total
-	m.api.mu.Unlock()
-	point := sample{Time: now.UnixMilli(), Bytes: heapBytes()}
+	stats := m.api.snapshot()
+	total := stats.Total
+	point := sample{P95: stats.P95, Time: now.UnixMilli(), Bytes: heapBytes()}
 	m.Lock()
 	defer m.Unlock()
 	if !m.lastTime.IsZero() {
 		seconds := now.Sub(m.lastTime).Seconds()
 		point.CPU = rate((cpu-m.lastCPU)*100, seconds)
+		point.Errors = rate(100*float64(stats.Errors-m.lastErrors), float64(total-m.lastTotal))
 		point.RPS = rate(float64(total-m.lastTotal), seconds)
 	}
+	m.lastErrors = stats.Errors
 	m.lastTime, m.lastCPU, m.lastTotal = now, cpu, total
 	m.history[m.next] = point
 	m.next = (m.next + 1) % len(m.history)
@@ -82,7 +85,7 @@ func (m *monitor) run(ctx context.Context) {
 	}
 }
 
-func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Service, logs *requestLog, store *storage.Store) {
+func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Service, logs *requestLog, store *storage.Store, project string) {
 	assets, _ := fs.Sub(studioFS, "dist")
 	files := http.FileServer(http.FS(assets))
 	router.Group(func(r chi.Router) {
@@ -114,11 +117,11 @@ func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Servi
 			w.Header().Set("Cache-Control", "no-store")
 			respond(w, code, state)
 		})
-		r.Get("/studio/live", func(w http.ResponseWriter, r *http.Request) {
+		r.With(sessions.StudioOnly).Get("/studio/live", func(w http.ResponseWriter, r *http.Request) {
 			points := m.samples()
 			respond(w, 200, map[string]any{"history": points, "readiness": m.checks.snapshot(), "uptime": int(time.Since(m.start).Seconds())})
 		})
-		r.Get("/studio/overview", func(w http.ResponseWriter, r *http.Request) {
+		r.Get("/studio/catalog", func(w http.ResponseWriter, r *http.Request) {
 			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 			defer cancel()
 			v, err := overview(ctx, db)
@@ -126,6 +129,21 @@ func mountStudio(router chi.Router, db *sql.DB, m *monitor, sessions *auth.Servi
 				respond(w, 503, map[string]string{"error": "PostgreSQL unavailable"})
 				return
 			}
+			tables := make([]map[string]any, 0, len(v.Tables))
+			for _, t := range v.Tables {
+				tables = append(tables, map[string]any{"name": t.Name, "columns": t.Columns, "rls": t.RLS, "app": t.App})
+			}
+			respond(w, 200, map[string]any{"tables": tables})
+		})
+		r.With(sessions.StudioOnly).Get("/studio/overview", func(w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+			defer cancel()
+			v, err := overview(ctx, db)
+			if err != nil {
+				respond(w, 503, map[string]string{"error": "PostgreSQL unavailable"})
+				return
+			}
+			v.Project = project
 			respond(w, 200, v)
 		})
 	})
@@ -139,6 +157,7 @@ type table struct {
 	App     bool            `json:"app"`
 }
 type summary struct {
+	Project  string  `json:"project,omitempty"`
 	Name     string  `json:"name"`
 	Postgres string  `json:"postgres"`
 	Size     int64   `json:"size"`

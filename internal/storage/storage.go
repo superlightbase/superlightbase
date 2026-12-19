@@ -444,6 +444,15 @@ func (s *Store) MountAdmin(r chi.Router) {
 		s.backups.mount(r)
 	}
 	r.Get("/storage", s.catalog)
+	r.Get("/storage/usage", func(w http.ResponseWriter, r *http.Request) {
+		stats, err := s.providers(r.Context())
+		if err != nil {
+			report(w, err)
+			return
+		}
+		delete(stats, "bucket")
+		send(w, 200, stats)
+	})
 	r.Post("/storage/providers/check", s.checkS3)
 	r.Post("/storage/{bucket}/files/{id}/migrate", s.migrate)
 	r.Post("/storage", s.bucket)

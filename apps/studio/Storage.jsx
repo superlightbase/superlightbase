@@ -115,7 +115,7 @@ export default function Storage({
   }
   function navigate(b, q = "", start = 0) {
     filter(q);
-    perform((valid) => list(valid, q, start, undefined, b));
+    perform((valid) => list(valid, q, start, b));
   }
   function download(item) {
     perform(async (valid) => {
@@ -152,14 +152,7 @@ export default function Storage({
           next = "";
           break;
         case "upload":
-          await api(
-            path + "/files",
-            "POST",
-            file,
-            undefined,
-            privateFile,
-            destination,
-          );
+          await api(path + "/files", "POST", file, privateFile, destination);
           break;
         case "file":
           await api(obj, "PATCH", { restricted: privateFile });
@@ -191,7 +184,7 @@ export default function Storage({
               ? t("Penghapusan selesai.", "Deleted.")
               : t("Perubahan disimpan.", "Changes saved."),
       );
-      await list(valid, "", 0, undefined, next);
+      await list(valid, "", 0, next);
     });
   }
   return (

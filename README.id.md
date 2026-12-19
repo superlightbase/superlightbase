@@ -14,21 +14,23 @@ Gunakan [image resmi GHCR](https://github.com/orgs/superlightbase/packages/conta
 bash -o pipefail -c 'curl -qfsSL https://raw.githubusercontent.com/superlightbase/superlightbase/main/scripts/install.py | python3 -I - --ghcr'
 ```
 
-Installer memeriksa SHA-256 arsip dan memasang Core 1.0.0 beserta PostgreSQL di `~/superlightbase`. Akses awal terbatas pada perangkat itu sendiri. Buka [Studio](http://127.0.0.1:18090/) atau gunakan terowongan SSH. API HTTPS memakai port 8443. Dari direktori instalasi, jalankan `docker compose exec -T core slb admin-token` untuk akses admin sementara.
+Installer memeriksa SHA-256 arsip dan memasang Core 1.0.0 beserta PostgreSQL di `~/superlightbase`. Akses awal terbatas pada perangkat itu sendiri. Buka [Studio](http://127.0.0.1:18090/) atau gunakan terowongan SSH. API HTTPS memakai port 8443. Rilis 1.0.0 masih menggunakan `docker compose exec -T core slb admin-token`. Untuk build dengan migrasi 00016, ikuti bagian Pengelola autentikasi.
 
 Installer menolak direktori dan proyek yang sudah ada. Jika startup gagal setelah ekstraksi, pertahankan direktori dan rahasia lalu periksa `docker compose ps` di sana. Untuk upgrade ikuti [panduan deployment](deploy/README.md).
 
-## Core 1.0.0 dan verifikasi paket
+## Core 1.1.0 dan verifikasi paket
 
-Untuk instalasi baru, lihat [panduan Docker](deploy/README.md). Untuk pengembangan lokal, ikuti [panduan Core](#core-go-100). Versi ini tidak mengubah skema database 0.9.9. Pemeriksaan awal deployment menolak volume lama tanpa berkas rahasia asli, tautan simbolis kredensial serta port database atau Studio yang terekspos.
+Untuk instalasi baru, lihat [panduan Docker](deploy/README.md). Untuk pengembangan lokal, ikuti [panduan Core](#core-go-110). Core 1.1.0 memakai migrasi 00016 dan 00017. Uji pada instalasi terpisah. Lihat panduan deployment sebelum memigrasikan database. Pemeriksaan awal deployment menolak volume lama tanpa berkas rahasia asli, tautan simbolis kredensial serta port database atau Studio yang terekspos.
 
 Jalankan `sh scripts/release-check.sh` dari checkout bersih dengan Go sesuai go.mod, Node 22.12+, PostgreSQL 17 atau 18 (termasuk initdb di PATH), Python 3, OpenSSL, zip dan shasum. Jalankan sebagai pengguna biasa. Hasilnya berupa direktori baru di bin berisi paket deployment ARM64 dan AMD64, SDK, skill serta SHA256SUMS. Simpan checksum melalui saluran tepercaya. Checksum saja tidak membuktikan identitas penerbit.
 
-Gunakan skrip berikut pada host Linux dengan Docker Compose yang mendukung tag YAML !override, port loopback 38090 dan 38443 kosong, serta paket tepercaya. Ganti path paket lama sesuai lokasi arsip asli 0.9.9.
+Gunakan skrip berikut pada host Linux dengan Docker Compose yang mendukung tag YAML !override, port loopback 38090 dan 38443 kosong, serta paket tepercaya. Simpan arsip resmi 1.0.0 secara terpisah sebelum membangun kandidat. Periksa SHA-256 arsip lama terhadap rilis tepercaya dan sesuaikan lokasinya pada perintah berikut.
 
 ```sh
-python3 scripts/test-release.py bin/superlightbase-deploy.tar.gz --version 1.0.0 --previous /path/to/superlightbase-deploy-0.9.9.tar.gz
+python3 scripts/test-release.py bin/superlightbase-deploy.tar.gz --version 1.1.0 --previous /path/to/superlightbase-deploy-1.0.0.tar.gz
 ```
+
+Untuk pasangan 1.0.0 dan 1.1.0, skrip menghentikan proyek uji dan mencadangkan volume PostgreSQL, Storage, sertifikat, konfigurasi Caddy dan berkas rahasia sebelum upgrade. Kedua paket memakai PostgreSQL 17. Saat rollback, skrip menghapus volume proyek uji dan memulihkan cadangan tersebut sebelum menjalankan Core 1.0.0. Skrip memeriksa skema Studio, sesi aplikasi, baris dengan RLS, isi berkas, CA dan kunci aplikasi pada setiap tahap. Gunakan hanya untuk data sintetis. Pemulihan mengembalikan kondisi saat pencadangan dan tidak menyertakan perubahan setelahnya. Cadangkan objek S3 secara terpisah jika digunakan.
 
 Tanpa --previous, skrip memeriksa instalasi bersih. Dengan --previous, skrip juga menguji upgrade, rollback dan upgrade ulang di proyek kedua. Skrip membersihkan proyek uji beserta volumenya. Gunakan --check-only untuk memeriksa daftar berkas, versi image dan kedua checksum biner tanpa Docker.
 
@@ -46,7 +48,7 @@ Skill mencakup panduan Core, akses data melalui SDK, RLS, autentikasi, Realtime,
 
 ## Database Webhooks
 
-Buka [Webhooks](http://127.0.0.1:8090/#webhooks) dengan token admin Studio. Fitur ini bersifat opsional. Masukkan konfigurasi tujuan ke variabel lingkungan SLB_WEBHOOK_TARGETS pada setiap proses Core, kemudian mulai ulang. Contoh struktur berikut menggunakan nilai pengganti. Buat rahasia acak unik per tujuan, minimal 32 karakter. Simpan di pengelola rahasia dan siapkan nilai yang sama pada penerima.
+Buka [Webhooks](http://127.0.0.1:8090/#webhooks) setelah masuk ke Studio. Fitur ini bersifat opsional. Masukkan konfigurasi tujuan ke variabel lingkungan SLB_WEBHOOK_TARGETS pada setiap proses Core, kemudian mulai ulang. Contoh struktur berikut menggunakan nilai pengganti. Buat rahasia acak unik per tujuan, minimal 32 karakter. Simpan di pengelola rahasia dan siapkan nilai yang sama pada penerima.
 
 ```json
 {"inventory":{"url":"https://example.com/events","secret":"<ganti dengan rahasia acak 32 byte atau lebih>"}}
@@ -94,7 +96,7 @@ API Playground menjalankan GET ke Core yang sama. Masukkan kredensial setiap kal
 
 ## Agen AI 0.9.3
 
-Buka [Agen AI](http://127.0.0.1:8090/#agents) dan gunakan token admin 15 menit yang diterbitkan dengan `./bin/slb admin-token` di folder proyek.
+Buka [Agen AI](http://127.0.0.1:8090/#agents) setelah masuk ke Studio.
 
 1. Pilih **Buat agen**, masukkan nama, pilih 1–8 tabel dan 1–40 kolom per tabel. Tabel harus memiliki primary key dan izin SELECT eksplisit untuk `slb_api_user`. Agen memakai peran aplikasi tanpa identitas pengguna. Pastikan kebijakan RLS untuk peran ini sesuai. Gunakan JWT pengguna untuk tabel pribadi.
 2. Pilih masa berlaku 1–365 hari (bawaan 30 hari) dan kuota bersama 1–600 permintaan per menit untuk semua tabel agen. Kuota memakai jendela tetap 60 detik per token, dibagi antarproses Core melalui PostgreSQL. Permintaan dengan cakupan yang salah ikut dihitung. Batas setiap kueri 25 baris dan offset 10000. Filter hanya mendukung kesamaan pada kolom yang dipilih.
@@ -148,11 +150,26 @@ Jalankan `SLB_TEST_RECOVERY=1 sh scripts/test-core.sh` setelah build. Skrip mema
 
 Studio → Metrik menampilkan permintaan per detik, latensi P95, CPU, heap Go, antrean PostgreSQL dan Realtime. Lihat [pengujian Raspberry Pi 4](benchmarks/load/README.md) untuk hasil, batas pengukuran dan cara mengulang uji. Atur SLB_MAX_CONNECTIONS (1–100) untuk mengganti batas pool bawaan 6 pada Docker atau 10 pada Core lokal.
 
-## Deployment Docker 1.0.0
+## Deployment Docker 1.1.0
 
 Ikuti [panduan deployment](deploy/README.md) untuk Linux ARM64 dan AMD64. Jalankan `sh scripts/build-core.sh` lalu `sh scripts/package-deploy.sh`. Ekstrak `bin/superlightbase-deploy.tar.gz` pada server dan jalankan `sh deploy/up.sh` dari direktori hasil ekstraksi. Paket memuat biner, Dockerfile, Compose, konfigurasi Caddy serta pemeriksaan kesehatan dan benchmark. Ia tidak menyertakan database atau rahasia. Secara bawaan HTTPS menggunakan CA internal dan bind loopback. Gunakan `slb healthcheck --port 8090` untuk menguji kesiapan Core lokal.
 
-## Core Go 1.0.0
+## Wizard proyek lokal
+
+Untuk build dari source, jalankan `sh scripts/build-core.sh` dari root repositori. Siapkan PostgreSQL lokal yang menerima TCP di `127.0.0.1`. Pengguna PostgreSQL harus bisa masuk ke database `postgres` dan memiliki izin `CREATEDB`.
+
+```sh
+slb="$PWD/bin/slb"
+mkdir -m 700 ../studio-project && cd ../studio-project && "$slb" setup
+```
+
+Buka tautan privat yang dicetak di terminal dalam 15 menit. Pilih nama proyek dan database baru, uji koneksi PostgreSQL, buat Owner lalu tinjau pengaturan. Nama database harus diawali huruf kecil dan hanya berisi a–z, angka dan garis bawah. Gunakan `setup --port 8091` jika 8090 sudah dipakai. Port PostgreSQL diisi terpisah di formulir.
+
+**Buat proyek** membuat database, menyimpan `slb.json` privat, menerapkan migrasi dan menjalankan Core. Konfigurasi berisi kunci API dan kata sandi PostgreSQL jika diisi. Jangan bagikan berkas atau tautannya. Pengaturan ini memakai storage lokal. Aktivasi role REST lintas database tetap terpisah melalui `scripts/enable-api.sql`. Untuk menjalankan ulang, gunakan `"$slb" start` di direktori proyek. Jangan jalankan setup pada proyek yang sudah ada.
+
+Jika penyiapan terputus setelah database dibuat, periksa konfigurasi sebelum mencoba lagi. Jika konfigurasi tersimpan tetapi Owner belum dibuat, jalankan `start` dan gunakan `studio-admin EMAIL` dari terminal kedua. Wizard tidak menghapus database. Uji instalasi dan restart dengan `python3 scripts/test-setup.py` dari root repositori.
+
+## Core Go 1.1.0
 
 Server lokal dengan CLI Cobra, router Chi, pgx dan migrasi Goose. Gunakan database PostgreSQL khusus. Dari root proyek, siapkan sekali dengan Go 1.27.5, Node.js 22.12+ dengan npm untuk build Studio dan PostgreSQL aktif.
 
@@ -170,10 +187,12 @@ Build menghasilkan CLI lokal dan dua executable Linux (ARM64 dan AMD64) beserta 
 
 ### Superlightbase Studio
 
-Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigurasi. Gunakan ⌘K atau Ctrl+K untuk mencari halaman dan tabel. Pengaturan menyimpan tema dan bahasa di browser.
+Setelah Core aktif, buka [Studio](http://127.0.0.1:8090/) di port yang dikonfigurasi. Tekan ⌘K atau Ctrl+K untuk mencari halaman dan tabel sesuai hak akses. Pilih hasil dengan tombol panah, tekan Enter untuk membuka atau Esc untuk menutup pencarian.
 
-- Ringkasan lokal dapat dibaca tanpa login. Endpoint /studio/overview menampilkan nama dan ukuran database, versi, jumlah akun dan sesi, serta metadata kolom dan RLS tabel API dengan hak SELECT eksplisit. Jaga agar Core hanya diakses di komputer tepercaya. Jangan teruskan port ini ke jaringan publik.
-- Grafik /studio/live menampilkan heap Go setiap dua detik selama maksimal 15 menit sejak proses dimulai. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
+Di desktop, ciutkan panel samping untuk memperluas ruang kerja. Di ponsel, gunakan navigasi bawah dan menu untuk membuka halaman lainnya. Di Pengaturan, pilih tema terang, gelap, atau mengikuti sistem. Browser menyimpan pilihan tema dan bahasa.
+
+- Ringkasan dan grafik memerlukan sesi admin. Katalog kolom API untuk MCP tetap tersedia secara lokal di /studio/catalog tanpa data baris. Endpoint /studio/overview menampilkan nama dan ukuran database, versi, jumlah akun dan sesi, serta metadata kolom dan RLS tabel API dengan hak SELECT eksplisit. Jaga agar Core hanya diakses di komputer tepercaya. Jangan teruskan port ini ke jaringan publik.
+- Grafik Ringkasan menampilkan permintaan per detik, latensi P95, persentase HTTP 5xx, penggunaan CPU Core, atau heap Go. Fokuskan grafik dan gunakan panah kiri atau kanan untuk memeriksa tiap sampel. Endpoint /studio/live menyediakan sampel setiap dua detik dengan riwayat hingga 15 menit. Riwayat berada di memori. CPU di halaman Metrik adalah total waktu CPU sejak Core berjalan.
 - Pilih tabel untuk melihat struktur. Gunakan api_key aplikasi atau JWT pengguna sesuai izin REST untuk membaca, menambah, mengubah, dan menghapus baris. Saat menambah, kolom opsional yang kosong menggunakan default database. Saat mengubah, hanya kolom yang berubah dikirim. Gunakan kotak NULL untuk mengosongkan nilai nullable. Primary key, kolom otomatis, JSON dan array tidak dapat diedit. Periksa semua nilai primary key sebelum konfirmasi hapus permanen. Perubahan bersamaan pada kolom yang sama dapat saling menimpa. Klik Kunci atau tinggalkan tabel untuk melepas kredensial.
 - Sumber React dan Vite berada di apps/studio. Skrip build menjalankan npm ci dan npm run build di sana sebelum Go menyematkan internal/server/dist. Jalankan skrip build setelah mengubah UI. Executable dapat dijalankan tanpa Node.js dan tanpa CDN. Build Go langsung dari checkout baru tanpa build frontend hanya menyediakan API.
 
@@ -217,7 +236,7 @@ Uji lokal 0.6.1 memakai dua proses Core pada mesin yang sama. Median 12 perminta
 
 ### Keamanan dan akses
 
-Buka [Keamanan](http://127.0.0.1:8091/#security) dengan token dari `./bin/slb admin-token`. Proses Core yang memakai database yang sama berbagi kunci Studio, kuota dan riwayat admin.
+Buka [Keamanan](http://127.0.0.1:8091/#security) setelah masuk ke Studio. Proses Core yang memakai database yang sama berbagi kunci Studio, kuota dan riwayat admin.
 
 - **Kunci API** mendukung nama, batas permintaan, rotasi dan pencabutan. Core hanya menyimpan digest SHA-256 kunci Studio. Nilai aslinya muncul sekali. Simpan di pengelola rahasia dan gunakan melalui `Authorization: Bearer <kunci>` di aplikasi server. Semua kunci aplikasi menjalankan role `slb_api_user` untuk REST dan mengikuti izin Storage yang sama. Nama berbeda tidak memberikan izin berbeda.
 - Kunci lama dari konfigurasi tetap aktif tanpa batas per kunci hingga diubah. Rotasi mencabut kunci lama dan membuat pengganti dengan nama serta batas yang sama dalam satu transaksi. Pencabutan dan rotasi membutuhkan konfirmasi ID di Studio dan tidak mengubah `slb.json`. Restart tidak mengaktifkan kembali kunci yang dicabut pada database tersebut. Untuk beralih tanpa jeda, buat kunci terpisah, perbarui klien lalu cabut yang lama. Gunakan kunci Studio langsung dari klien server. Awalan `slb_app_` dan `slb_admin_` dicadangkan sehingga tidak bisa dipakai untuk `SLB_API_KEY` atau `api_key` Core.
@@ -228,7 +247,7 @@ Buka [Keamanan](http://127.0.0.1:8091/#security) dengan token dari `./bin/slb ad
 
 ### Storage
 
-Buka [Storage](http://127.0.0.1:8090/#storage) dengan token dari `./bin/slb admin-token`. Buat bucket, unggah file, lalu klik nama file untuk melihat ID, SHA-256 dan izin. Nama bucket diawali huruf kecil, maksimal 63 karakter, dengan huruf kecil, angka, garis bawah atau tanda hubung. Hanya bucket kosong yang dapat dihapus.
+Buka [Storage](http://127.0.0.1:8090/#storage) setelah masuk ke Studio. Buat bucket, unggah file, lalu klik nama file untuk melihat ID, SHA-256 dan izin. Nama bucket diawali huruf kecil, maksimal 63 karakter, dengan huruf kecil, angka, garis bawah atau tanda hubung. Hanya bucket kosong yang dapat dihapus.
 
 Bucket baru bersifat privat. Izin `read` memberi pemegang kunci aplikasi akses daftar dan unduh. Izin `upload` juga mengizinkan unggahan. Tandai file sebagai **Hanya admin** untuk mengecualikannya dari kedua akses aplikasi. Hanya admin yang dapat menghapus dan mengubah izin. Batas tiap file 1 byte hingga 8 MiB. Nama harus unik dalam bucket, maksimal 255 byte UTF-8 tanpa pemisah direktori.
 
@@ -243,7 +262,7 @@ Metadata tersimpan di skema PostgreSQL `slb_storage`. Isi file berada di `data/c
 
 #### Backup dan pemulihan
 
-Buka [Backup](http://127.0.0.1:8091/#backups) dengan token dari `./bin/slb admin-token`. Port 8090 juga mendukung backup lokal jika semua file sumber berada di disk. Gunakan proses yang dapat membaca semua file S3 jika ada. Untuk rilis ini, PostgreSQL harus lokal dan alat `pg_dump` serta `pg_restore` yang sesuai dengan versi server harus tersedia dalam PATH Core. Gunakan akun PostgreSQL yang bisa membaca semua tabel dan melewati RLS untuk dump lengkap.
+Buka [Backup](http://127.0.0.1:8091/#backups) setelah masuk ke Studio. Port 8090 juga mendukung backup lokal jika semua file sumber berada di disk. Gunakan proses yang dapat membaca semua file S3 jika ada. Untuk rilis ini, PostgreSQL harus lokal dan alat `pg_dump` serta `pg_restore` yang sesuai dengan versi server harus tersedia dalam PATH Core. Gunakan akun PostgreSQL yang bisa membaca semua tabel dan melewati RLS untuk dump lengkap.
 
 1. **Buat backup** menyimpan snapshot PostgreSQL format custom dan seluruh file yang tercatat di katalog Storage dalam satu arsip tar terenkripsi age. Core menahan perubahan tabel file saat menyalin data dan memeriksa SHA-256 setiap file. File hilang, rusak, atau sumber S3 yang tidak bisa diakses menggagalkan pembuatan arsip. Konfigurasi server, kunci aplikasi, role global PostgreSQL, token admin, kunci penandatanganan dan sesi pengguna tidak disertakan.
 2. Tujuan awal adalah folder lokal `<storage_dir>-backups` (default `data/core-storage-backups`). Pilihan **Lokal + salinan S3** juga mengirim arsip terenkripsi ke `superlightbase/backups/<id>.age` pada bucket fisik aktif. Beri izin PutObject dan GetObject di prefiks ini. Jika transfer gagal, periksa salinan lokal. Simpan file pendamping `.age.s3` agar Studio bisa menemukan salinan S3 meski arsip lokal sudah hilang. Untuk pemulihan setelah kehilangan direktori lokal, unduh arsip .age dari penyedia tepercaya dengan nama aslinya dan letakkan bersama kunci yang cocok di direktori backup.
@@ -255,7 +274,7 @@ Buka [Backup](http://127.0.0.1:8091/#backups) dengan token dari `./bin/slb admin
 
 #### Storage Provider Manager
 
-Di [Studio dengan S3](http://127.0.0.1:8091/#storage), buka Storage dengan token admin. Panel menampilkan jumlah file dan ukuran dari seluruh katalog per tujuan, serta ruang tersedia dan kapasitas volume lokal. Penggunaan S3 dihitung dari metadata Core dan tidak mencakup objek lain, versi terdahulu atau kuota akun. Gunakan **Segarkan** untuk memuat ulang statistik. **Uji koneksi** menjalankan HeadBucket dan menampilkan latensi serta waktu pengecekan. Operasi itu memerlukan izin bucket (s3:ListBucket di AWS). Hak tulis dan hapus perlu diuji terpisah.
+Di [Studio dengan S3](http://127.0.0.1:8091/#storage), masuk untuk membuka Storage. Panel menampilkan jumlah file dan ukuran dari seluruh katalog per tujuan, serta ruang tersedia dan kapasitas volume lokal. Penggunaan S3 dihitung dari metadata Core dan tidak mencakup objek lain, versi terdahulu atau kuota akun. Gunakan **Segarkan** untuk memuat ulang statistik. **Uji koneksi** menjalankan HeadBucket dan menampilkan latensi serta waktu pengecekan. Operasi itu memerlukan izin bucket (s3:ListBucket di AWS). Hak tulis dan hapus perlu diuji terpisah.
 
 - Pilih **Unggah file → Tujuan unggahan** untuk memilih lokal atau S3 dalam sesi yang sama. Pilihan ini berlaku untuk unggahan admin. Klien aplikasi tetap mengikuti mode proses. Port 8090 tetap khusus lokal.
 - Pilih nama file lokal lalu **Pindahkan ke S3**. Konfirmasikan nama dan bucket fisik. Simpan perubahan izin sebelum memindahkan file. Core memeriksa SHA-256 lokal, menulis objek dengan ID yang sama, mengunduh dan memverifikasi salinan, lalu memperbarui target di PostgreSQL sebelum menghapus sumber. Jika pembersihan gagal, Studio melaporkan salinan lokal yang masih tersisa. Simpan cadangan terpisah sebelum migrasi. Gunakan hanya data uji pada emulator.
@@ -270,7 +289,7 @@ python3 scripts/studio-emulator.py --test
 python3 scripts/studio-emulator.py
 ```
 
-Opsi `--test` memakai tunnel lokal 19298, PostgreSQL sementara dan bucket acak yang dihapus setelah kosong. Tanpa opsi tersebut, skrip membuka [Studio S3](http://127.0.0.1:8091/#storage) pada port 8091 dengan database proyek yang sama. Perubahan izin dan metadata berlaku juga di port 8090. Gunakan `./bin/slb admin-token` di terminal lain. Ctrl+C menutup proses dan tunnel. Jalankan ulang skrip setelah emulator dimulai ulang.
+Opsi `--test` memakai tunnel lokal 19298, PostgreSQL sementara dan bucket acak yang dihapus setelah kosong. Tanpa opsi tersebut, skrip membuka [Studio S3](http://127.0.0.1:8091/#storage) pada port 8091 dengan database proyek yang sama. Perubahan izin dan metadata berlaku juga di port 8090. Masuk dengan akun administrator yang sama. Ctrl+C menutup proses dan tunnel. Jalankan ulang skrip setelah emulator dimulai ulang.
 
 Skrip menggunakan tujuan SSH dari `--host` atau `SLB_EMULATOR_HOST`, tunnel localhost 19297 ke port 9297, profil emulator di `~/.aws/emulator/9297` pada Pi dan AWS CLI di Pi. Kredensial emulator diteruskan dalam lingkungan proses Core dan CA disimpan sementara. Bucket privat `superlightbase-dev` dibuat bila diperlukan. Gunakan data uji saja. Jangan mengandalkan emulator untuk menyimpan file penting setelah kontainer berhenti.
 
@@ -286,7 +305,7 @@ Bucket Studio adalah pengelompokan logis di PostgreSQL. Semua objek S3 memakai I
 
 ### Log Explorer
 
-Buka [Log Explorer](http://127.0.0.1:8090/#logs) dan masukkan token dari `./bin/slb admin-token`. Daftar diperbarui setiap tiga detik selama tab terlihat. **Jeda** menghentikan pembaruan tampilan. Core tetap merekam permintaan. Memilih halaman lain menjeda tampilan dan membuka detail menjeda pembaruan selama dialog terbuka. **Lanjutkan** kembali ke halaman pertama. **Kunci** mencabut token admin.
+Buka [Log Explorer](http://127.0.0.1:8090/#logs) setelah masuk ke Studio. Daftar diperbarui setiap tiga detik selama tab terlihat. **Jeda** menghentikan pembaruan tampilan. Core tetap merekam permintaan. Memilih halaman lain menjeda tampilan dan membuka detail menjeda pembaruan selama dialog terbuka. **Lanjutkan** kembali ke halaman pertama. **Kunci** mencabut token admin.
 
 - Setiap proses menyimpan hingga 500 permintaan terakhir di memori dengan urutan penyelesaian terbaru dahulu. Riwayat hilang saat proses berhenti. Tidak ada tabel log atau berkas log tambahan.
 - Cakupan meliputi REST, Auth, Editor SQL, operasi admin dan respons HTTP 5xx. Permintaan rutin yang berhasil untuk kesehatan, metrik dan pembacaan log sendiri tidak memenuhi daftar. Jika PostgreSQL terputus, pemeriksaan token admin memerlukan koneksi yang pulih sebelum log baru bisa dibaca.
@@ -296,7 +315,7 @@ Buka [Log Explorer](http://127.0.0.1:8090/#logs) dan masukkan token dari `./bin/
 
 ### Migrasi database 0.9.4
 
-Buka [Migrasi](http://127.0.0.1:8090/#migrations) dengan token admin Studio. **Riwayat Studio** menampilkan 100 perubahan aplikasi terakhir yang berhasil melalui Studio atau API skema sejak 0.9.4, termasuk SQL, waktu, sidik token admin dan ID backup. **Migrasi Core** menampilkan versi Goose yang diterapkan saat server mulai. Perubahan SQL manual di luar Studio tidak tercatat di riwayat aplikasi.
+Buka [Migrasi](http://127.0.0.1:8090/#migrations) setelah masuk ke Studio. **Riwayat Studio** menampilkan 100 perubahan aplikasi terakhir yang berhasil melalui Studio atau API skema sejak 0.9.4, termasuk SQL, waktu, sidik token admin dan ID backup. **Migrasi Core** menampilkan versi Goose yang diterapkan saat server mulai. Perubahan SQL manual di luar Studio tidak tercatat di riwayat aplikasi.
 
 1. Pilih **Buat tabel** atau pilih tabel tujuan dan **Tambah kolom**. **Tinjau** menguji SQL yang dibentuk Core di dalam transaksi PostgreSQL yang dibatalkan. Bandingkan kolom tabel sebelum dan sesudah perubahan. Pratinjau penambahan kolom memerlukan kunci eksklusif sementara.
 2. **Ekspor SQL** mengunduh skrip transaksi PostgreSQL untuk perubahan maju dari pratinjau atau riwayat. Periksa perbedaan izin, role, fungsi dan skema di tujuan, buat backup tujuan lalu jalankan dengan `psql -X -v ON_ERROR_STOP=1 -f nama.sql` di database yang sesuai. Skrip ini tidak menyertakan data, backup atau jurnal Studio. Simpan terpisah dari migrasi Goose bawaan Core.
@@ -308,7 +327,7 @@ API admin menggunakan `/studio/admin/schema`. GET mengembalikan `tables`, `links
 
 ### Pengelola skema
 
-Buka [Skema](http://127.0.0.1:8090/#schema) dan masukkan token dari `./bin/slb admin-token`. Pengelola ini menampilkan tabel biasa milik role database Core dalam slb_api. Tabel partisi dan pewarisan tidak didukung. Studio memakai alur pratinjau dan backup yang sama dengan menu Migrasi.
+Buka [Skema](http://127.0.0.1:8090/#schema) setelah masuk ke Studio. Pengelola ini menampilkan tabel biasa milik role database Core dalam slb_api. Tabel partisi dan pewarisan tidak didukung. Studio memakai alur pratinjau dan backup yang sama dengan menu Migrasi.
 
 1. Pilih **Buat tabel** dan isi nama menggunakan huruf kecil, angka dan garis bawah. Panjang maksimal 63 karakter. Karakter pertama tidak boleh angka.
 2. Pilih satu primary key dan hingga 24 kolom saat membuat tabel. Tipe tersedia meliputi text, integer, bigint, numeric, boolean, date, timestamp with time zone dan uuid. PK integer dan bigint mendukung identity. PK uuid mendukung nilai awal gen_random_uuid().
@@ -330,16 +349,37 @@ Pergeseran kartu hanya mengubah tampilan di memori browser. Tata letak tidak dis
 
 ### Pengelola autentikasi
 
-Jalankan Core 0.4.3 atau yang lebih baru agar migrasi 00004 menambahkan tabel privat slb_auth.studio_admin_tokens. Di terminal kedua, dari folder yang berisi slb.json, jalankan perintah berikut dengan akses PostgreSQL milik pengelola Core.
+Setelah Core menerapkan migrasi 00017, buat akun Owner untuk database baru dari terminal kedua. Gunakan konfigurasi server yang sama dan ganti alamat contoh dengan email Anda.
 
 ```sh
-./bin/slb admin-token
+./bin/slb studio-admin admin@example.com
 ```
 
-Tempel token di [Autentikasi](http://127.0.0.1:8090/#auth) lalu pilih **Buka pengelola**. Gunakan opsi --config dan SLB_DATABASE_URL yang sama dengan server jika dikonfigurasi khusus. Simpan token hanya untuk diri sendiri. Kunci aplikasi dan JWT pengguna tidak memberi hak admin.
+Untuk Docker yang sudah memuat perubahan ini, gunakan `docker compose exec core slb studio-admin admin@example.com`. Masukkan kata sandi minimal 12 karakter saat diminta. Masuk ke Studio dengan email dan kata sandi tersebut.
 
-- Token berlaku 15 menit sejak diterbitkan. Database menyimpan hash SHA-256 dan waktu kedaluwarsa. CLI membersihkan token kedaluwarsa ketika menerbitkan token baru.
-- **Kunci** mencabut token saat ini di server dan membersihkan tampilan. Jika hanya berpindah halaman, Studio membuang token dari memori komponen, tetapi token tetap berlaku di server sampai kedaluwarsa atau dicabut.
+- Sesi berlaku delapan jam dan tetap aktif ketika berpindah menu atau memuat ulang halaman. **Keluar** mencabut sesi browser itu di server.
+- Untuk memulihkan Owner, ulangi perintah dengan `--reset`. Tindakan ini menonaktifkan 2FA Owner, menghapus kode pemulihannya dan mencabut semua sesi browser Studio dalam database tersebut. Backup bawaan tidak membawa akun admin atau sesi browser. Buat akun setelah pemulihan ke database baru.
+- Akun pengguna aplikasi, JWT dan kunci aplikasi tidak memberikan hak admin. Token CLI `slb admin-token` untuk otomasi tetap berlaku 15 menit.
+
+#### Akun saya dan tim Studio
+
+Migrasi 00017 mempertahankan email dan kata sandi admin lama sebagai Owner. Masuk kembali setelah upgrade. Jangan menjalankan Core lama dan baru bersamaan pada database yang sama. Buat salinan PostgreSQL sebelum upgrade. Backup bawaan Studio tidak menyertakan akun tim maupun faktor autentikasi mereka.
+
+Buka **Akun saya** untuk mengubah nama, email, foto (JPG, PNG, WebP hingga 5 MB) atau kata sandi. Daftar perangkat menggunakan identitas browser dan jam masuk. Anda dapat mencabut satu sesi atau seluruh sesi lain. Perubahan email atau kata sandi otomatis mencabut sesi lain.
+
+| Peran | Akses Studio |
+| --- | --- |
+| Owner | Satu pemilik per database. Seluruh operasi Admin dan pengelolaan anggota tim. |
+| Admin | Operasi proyek termasuk skema, akun aplikasi, keamanan, agen, backup, storage, webhook dan log. |
+| Developer | Membaca skema dan log. Pemakaian alat data memerlukan kredensial aplikasi terpisah. |
+| Viewer | Ringkasan, metrik, penggunaan storage dan dokumentasi lokal. |
+
+Owner dapat membuat akun dari **Tim Studio → Tambah admin**. Pilih peran minimum dan sampaikan kata sandi awal melalui saluran privat. Anggota perlu mengganti kata sandi awal sendiri. Mengganti peran atau menghapus akses mencabut sesi anggota tersebut. Setiap anggota mengelola profil dan keamanan pribadinya sendiri. Peran ini tidak mengubah izin REST, SQL atau kebijakan RLS aplikasi.
+
+Pilih **Aktifkan 2FA**, konfirmasi kata sandi, lalu pindai QR atau masukkan kunci dalam lima menit. Gunakan kode enam digit untuk menyelesaikan aktivasi. Simpan delapan kode pemulihan di tempat aman. Setiap kode pemulihan hanya berlaku sekali sebagai pengganti kode autentikator setelah memasukkan kata sandi. Untuk perubahan sensitif gunakan kode baru. Pembuatan ulang kode membatalkan seluruh daftar lama. Jika anggota kehilangan semua faktor, Owner dapat menghapus lalu membuat ulang akses anggota itu.
+
+#### Akun aplikasi
+
 - Cari email dan pilih akun untuk melihat sesi yang masih aktif. Daftar akun berisi hingga 20 pengguna per halaman. **Buat akun** membutuhkan email dan kata sandi minimal 12 karakter. Core tidak menerbitkan sesi saat admin membuat akun.
 - **Cabut sesi** memerlukan konfirmasi. Core memeriksa ID pengguna dan sesi, lalu menghapus sesi dan refresh token terkait. Sesi lain tetap berlaku.
 - API lokal memakai Bearer token admin di bawah /studio/admin. GET dan POST /users melayani daftar dan pembuatan akun. GET /users/{id}/sessions menampilkan sesi. DELETE /users/{id}/sessions/{session} mencabut sesi. DELETE /token mencabut token admin saat ini.
@@ -401,7 +441,7 @@ Ganti 1 dengan ID hasil POST. RPC sell mengembalikan sold, replay jika struk yan
 
 ### MFA dengan aplikasi autentikator
 
-Migrasi 00011 menambahkan faktor TOTP opsional untuk akun aplikasi. Akses admin Studio tetap memakai token admin. Buka [Autentikasi](http://127.0.0.1:8090/#auth) tanpa membuka pengelola admin dan pilih **Kelola MFA saya**. Masuk, pindai QR dengan aplikasi autentikator dan masukkan kode enam digit. Simpan delapan kode pemulihan sebelum menutup dialog. Jangan membagikan QR, URI atau kunci manual. Pendaftaran membutuhkan sesi berumur kurang dari lima menit. Konfirmasi mencabut sesi lain. Dialog Studio meminta logout ketika ditutup.
+Migrasi 00011 menambahkan faktor TOTP opsional untuk akun aplikasi. Login Studio memakai akun admin terpisah. Buka [Autentikasi](http://127.0.0.1:8090/#auth) dan pilih **Kelola MFA saya**. Masuk, pindai QR dengan aplikasi autentikator dan masukkan kode enam digit. Simpan delapan kode pemulihan sebelum menutup dialog. Jangan membagikan QR, URI atau kunci manual. Pendaftaran membutuhkan sesi berumur kurang dari lima menit. Konfirmasi mencabut sesi lain. Dialog Studio meminta logout ketika ditutup.
 
 Kode mengikuti [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) dengan SHA-1 dan interval 30 detik. Sinkronkan waktu Core dan perangkat. Core menerima selisih satu interval dan menolak langkah waktu yang sudah digunakan. Setelah lima percobaan gagal dalam jendela satu menit, tunggu hingga jendela berakhir. Kode pemulihan sekali pakai disimpan sebagai digest SHA-256. Rahasia TOTP dienkripsi AES-GCM dengan kunci turunan dari rahasia penandatanganan Core. Database memuat kunci induk, jadi lindungi akses database dan cadangan lengkap.
 
@@ -417,7 +457,7 @@ Migrasi 00010 menambahkan provider, identitas pengguna dan permintaan OAuth seme
 1. Tentukan `SLB_OAUTH_ORIGIN` di server, misalnya `http://127.0.0.1:8090` untuk lokal. Gunakan HTTPS di luar loopback. Aplikasi browser dan Core harus berada pada origin yang sama. Gunakan reverse proxy bila perlu. Jangan mengekspos Studio admin ke internet.
 2. Daftarkan callback tepat sesuai origin di aplikasi web [Google](https://developers.google.com/identity/openid-connect/openid-connect) atau [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps). Salin URL dari Studio setelah mengatur origin. Hindari mencatat query string callback di proxy.
 3. Siapkan pasangan variabel untuk provider pilihan pada setiap proses Core. Simpan rahasia di lingkungan server dan mulai ulang Core. Jangan simpan secret dalam kode, browser atau Git.
-4. Buka [Autentikasi](http://127.0.0.1:8090/#auth), masukkan token admin, lalu pilih **OAuth**. Periksa callback dan klik **Aktifkan**. Status konfigurasi menunjukkan keberadaan variabel server. Login dengan akun uji diperlukan untuk memastikan kredensial diterima provider.
+4. Buka [Autentikasi](http://127.0.0.1:8090/#auth), lalu pilih **OAuth**. Periksa callback dan klik **Aktifkan**. Status konfigurasi menunjukkan keberadaan variabel server. Login dengan akun uji diperlukan untuk memastikan kredensial diterima provider.
 
 | Provider | Variabel | Path callback |
 |---|---|---|
@@ -432,7 +472,7 @@ Lihat [contoh SDK](packages/sdk/README.md#login-google-dan-github). Jalankan `SL
 
 Migrasi 00009 menambah pengaturan, status verifikasi, digest kode email dan riwayat login. Akun lama tetap bisa masuk dan ditandai belum terverifikasi. Aplikasi menentukan apakah akses tertentu memerlukan email terverifikasi. Core tidak mengirim email otomatis saat signup.
 
-Buka [Autentikasi](http://127.0.0.1:8090/#auth) dengan token dari `./bin/slb admin-token`. Atur durasi sesi baru 1–90 hari dan token akses baru 5–60 menit. Tanggal kedaluwarsa sesi lama tetap. Riwayat menampilkan 20 login terakhir untuk akun yang dikenal, termasuk kegagalan pemeriksaan password. Core menyimpan sekitar 1.000 entri terakhir.
+Buka [Autentikasi](http://127.0.0.1:8090/#auth) setelah masuk ke Studio. Atur durasi sesi baru 1–90 hari dan token akses baru 5–60 menit. Tanggal kedaluwarsa sesi lama tetap. Riwayat menampilkan 20 login terakhir untuk akun yang dikenal, termasuk kegagalan pemeriksaan password. Core menyimpan sekitar 1.000 entri terakhir.
 
 Email nonaktif secara default. Siapkan variabel lingkungan berikut pada setiap proses Core sebelum memulai layanan.
 

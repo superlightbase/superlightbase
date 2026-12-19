@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -43,7 +44,7 @@ def package(path, version, target=None):
             file.chmod(0o755 if name.startswith("bin/slb-") or name.endswith(".sh") else 0o644)
 
 
-PREVIOUS = {"0.9.9": "0.9.8", "1.0.0": "0.9.9"}
+PREVIOUS = {"0.9.9": "0.9.8", "1.0.0": "0.9.9", "1.1.0": "1.0.0"}
 
 
 def drill(candidate, version, previous):
@@ -62,6 +63,66 @@ def drill(candidate, version, previous):
             req = Request("http://127.0.0.1:38090/" + path, data, headers)
             with urlopen(req, timeout=10) as response:
                 return json.load(response)
+
+        def snapshot(restore=False):
+            # Cold backup of this disposable Compose project only. PostgreSQL
+            # must be stopped, and both releases must use the same PG major.
+            config = json.loads(run("docker", "compose", "config", "--format", "json",
+                                    stdout=subprocess.PIPE).stdout)
+            volumes = ("database", "storage", "certificates", "caddy_config")
+            if any(config["volumes"][v]["name"] != project + "_" + v for v in volumes):
+                raise ValueError("Expected isolated project volumes")
+            backup = root / "snapshot"
+            if restore:
+                run("docker", "compose", "down", "--volumes")
+                # Compose mounts read-only secret files. Restore into a new directory.
+                (root / "deploy/secrets").rename(root / "upgraded-secrets")
+                shutil.copytree(backup / "secrets", root / "deploy/secrets")
+                run("docker", "compose", "create", "--no-build")
+            else:
+                run("docker", "compose", "stop")
+                shutil.copytree(root / "deploy/secrets", backup / "secrets")
+            for name in volumes:
+                archive = backup / (name + ".tar")
+                mount = f"type=volume,src={project}_{name},dst=/state"
+                cmd = ["docker", "run", "--rm", "-i", "--network", "none",
+                       "--mount", mount if restore else mount + ",readonly",
+                       "--entrypoint", "tar", config["services"]["db"]["image"], "-C", "/state"]
+                if restore:
+                    with archive.open("rb") as data:
+                        run(*cmd, "-xpf", "-", stdin=data)
+                else:
+                    with archive.open("xb") as data:
+                        run(*cmd, "-cpf", "-", ".", stdout=data)
+            print("Cold snapshot restored" if restore else "Cold snapshot saved", flush=True)
+
+        def storage(item=None):
+            token = run("docker", "compose", "exec", "-T", "core", "slb", "admin-token",
+                        stdout=subprocess.PIPE).stdout.decode().strip()
+            base = "http://127.0.0.1:38090/studio/admin/storage"
+            headers = {"Authorization": "Bearer " + token}
+            url = base + "/reports/files"
+            payload = b"release storage probe"
+            if item is None:
+                req = Request(base, b'{"name":"reports"}', dict(headers, **{"Content-Type": "application/json"}))
+                with urlopen(req, timeout=10) as response:
+                    response.read()
+                headers["X-File-Name"] = "probe.bin"
+                headers["Content-Type"] = "application/octet-stream"
+                with urlopen(Request(url, payload, headers), timeout=10) as response:
+                    return json.load(response)["id"]
+            with urlopen(Request(url + "/" + item, headers=headers), timeout=10) as response:
+                if response.read() != payload:
+                    raise ValueError("Stored file changed")
+
+        def check_schema(upgraded):
+            query = "SELECT to_regclass('slb_auth.studio_admins') IS NOT NULL"
+            result = run("docker", "compose", "exec", "-T", "db", "sh", "-ec",
+                         'export PGPASSWORD="$(cat /run/secrets/owner_password)"; '
+                         'exec psql -XAt -v ON_ERROR_STOP=1 -U slb_core -d superlightbase',
+                         input=query.encode(), stdout=subprocess.PIPE)
+            if result.stdout.strip() != (b"t" if upgraded else b"f"):
+                raise ValueError("Unexpected Studio schema")
 
         def boot(archive, tag):
             package(archive, tag, root)
@@ -98,7 +159,20 @@ def drill(candidate, version, previous):
                 if key != (root / "deploy/secrets/api_key").read_text().strip():
                     raise ValueError("App key changed")
             verify_data()
-            if previous:
+            if previous and version == "1.1.0":
+                item = storage()
+                storage(item)
+                check_schema(False)
+                snapshot()
+                for archive, tag in ((candidate, version), (previous, prior), (candidate, version)):
+                    if tag == prior:
+                        snapshot(restore=True)
+                    boot(archive, tag)
+                    verify_data()
+                    storage(item)
+                    check_schema(tag == version)
+                    print(tag, "verified schema, session, RLS row, file, CA and app key", flush=True)
+            elif previous:
                 for archive, tag in ((candidate, version), (previous, prior), (candidate, version)):
                     boot(archive, tag)
                     verify_data()

@@ -33,3 +33,17 @@ func TestMonitorWrap(t *testing.T) {
 		}
 	}
 }
+
+func TestIntervalErrors(t *testing.T) {
+	m := monitor{api: new(performance)}
+	m.record()
+	for _, status := range []int{200, 400, 503, 200} {
+		m.api.observe(status, 3000)
+	}
+	m.record()
+	m.record()
+	points := m.samples()
+	if points[1].Errors != 25 || points[1].P95 != 3 || points[2].Errors != 0 {
+		t.Fatal(points)
+	}
+}

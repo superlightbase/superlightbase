@@ -6,10 +6,6 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   Users,
   Monitor,
-  ShieldCheck,
-  Copy,
-  Check,
-  Lock,
   UserPlus,
   Search,
   ChevronRight,
@@ -24,7 +20,7 @@ import Logs from "./Logs";
 import Security from "./Security";
 import Backups from "./Backups";
 import Storage from "./Storage";
-const command = "./bin/slb admin-token";
+
 const date = (value) =>
   new Date(value).toLocaleString(english ? "en-GB" : "id-ID", {
     day: "numeric",
@@ -33,121 +29,8 @@ const date = (value) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-const expired = t(
-  "Token admin tidak valid atau kedaluwarsa. Buat token baru.",
-  "Invalid or expired admin token. Generate a new token.",
-);
-
-function Unlock({
-  busy,
-  unlock,
-  schema,
-  logs,
-  storage,
-  backups,
-  security,
-  agents,
-  webhooks,
-}) {
-  const [copied, copy] = useState(false);
-  return (
-    <section className="card unlock">
-      <div>
-        <div className="shield">
-          <ShieldCheck />
-        </div>
-        <h2>{t("Akses administrator", "Administrator access")}</h2>
-        <p>
-          {agents
-            ? t(
-                "Kelola izin baca, token dan kuota agen dengan token admin 15 menit.",
-                "Manage read access, tokens and agent quotas with a 15-minute admin token.",
-              )
-            : webhooks
-              ? t(
-                  "Kelola pengiriman perubahan tabel dan tinjau riwayat dengan token admin 15 menit.",
-                  "Manage database webhooks and delivery history with a 15-minute admin token.",
-                )
-              : security
-                ? t(
-                    "Kelola kunci aplikasi, tinjau RLS dan pantau aktivitas dengan token admin 15 menit. Jalankan perintah ini di folder proyek.",
-                    "Manage keys, review RLS and inspect activity with a 15-minute admin token. Run this command in the project directory.",
-                  )
-                : backups
-                  ? t(
-                      "Gunakan token admin untuk membuat, memeriksa dan memulihkan backup. Jalankan perintah ini di folder proyek.",
-                      "Use an admin token to create, verify and restore backups. Run this command in your project directory.",
-                    )
-                  : storage
-                    ? t(
-                        "Kelola bucket, file dan izin dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                        "Manage buckets, files and access with an admin token. Run this command in the project directory. Tokens last 15 minutes.",
-                      )
-                    : logs
-                      ? t(
-                          "Lihat riwayat permintaan API dengan token admin. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                          "View API request history with an admin token. Run this command in your project directory. Tokens last 15 minutes.",
-                        )
-                      : schema
-                        ? t(
-                            "Gunakan token admin untuk mengatur tabel, kolom, dan relasi di slb_api. Jalankan perintah ini di folder proyek. Token berlaku 15 menit.",
-                            "Use an admin token to manage tables, columns and references in slb_api. Run this command in the project directory. Tokens last 15 minutes.",
-                          )
-                        : t(
-                            "Kelola akun dan cabut sesi dengan token admin. Buat token di Terminal dari folder proyek. Token berlaku 15 menit.",
-                            "Manage accounts and revoke sessions with an admin token. Run this command from the project directory. Tokens last 15 minutes.",
-                          )}
-        </p>
-        <div className="command">
-          <code>{command}</code>
-          <button
-            aria-label={t("Salin perintah", "Copy command")}
-            onClick={async (e) => {
-              const code = e.currentTarget.previousElementSibling;
-              try {
-                await navigator.clipboard.writeText(command);
-                copy(true);
-              } catch {
-                window.getSelection().selectAllChildren(code);
-              }
-            }}
-          >
-            {copied ? <Check /> : <Copy />}
-          </button>
-        </div>
-      </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          unlock(e.currentTarget.elements.token.value.trim());
-        }}
-      >
-        <label>
-          {t("Token admin", "Admin token")}
-          <input
-            type="password"
-            name="token"
-            autoComplete="off"
-            required
-            placeholder={t("Tempel token admin", "Paste admin token")}
-          />
-        </label>
-        <button className="primary" disabled={busy}>
-          <Lock />
-          {t("Buka pengelola", "Unlock manager")}
-        </button>
-        <p>
-          {t(
-            "Kunci API dan JWT pengguna tidak berlaku di sini.",
-            "App keys and user JWTs are not accepted.",
-          )}
-        </p>
-      </form>
-    </section>
-  );
-}
-
 export default function Admin({
+  readOnly = false,
   info,
   refresh,
   refreshRef,
@@ -166,44 +49,22 @@ export default function Admin({
     [notice, notify] = useState(""),
     [modal, dialog] = useState(null),
     [search, filter] = useState("");
-  const token = useRef(""),
-    timer = useRef(),
-    generation = useRef(0);
+  const generation = useRef(0);
   const add = t("Buat akun", "Create account");
-  function clear(message = "") {
-    generation.current++;
-    token.current = "";
-    clearTimeout(timer.current);
-    show(null);
-    dialog(null);
-    filter("");
-    wait(false);
-    notify("");
-    report(message);
-  }
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    perform((valid) => list(valid));
+    return () => {
       generation.current++;
-      clearTimeout(timer.current);
-      token.current = "";
-    },
-    [],
-  );
-  async function api(
-    path,
-    method = "GET",
-    body,
-    key = token.current,
-    restricted = false,
-    backend,
-  ) {
+    };
+  }, []);
+  async function api(path, method = "GET", body, restricted = false, backend) {
     const upload = body instanceof File;
     const res = await fetch("/studio/admin/" + path, {
       method,
       cache: "no-store",
       redirect: "error",
       headers: {
-        Authorization: "Bearer " + key,
+        "X-SLB-Studio": "1",
         ...(upload
           ? {
               "Content-Type": "application/octet-stream",
@@ -218,8 +79,8 @@ export default function Admin({
       body: upload ? body : body ? JSON.stringify(body) : undefined,
     });
     if (res.status === 401) {
-      clear(expired);
-      throw Error(expired);
+      window.dispatchEvent(new Event("studio-expired"));
+      throw Error("401");
     }
     if (
       res.ok &&
@@ -248,7 +109,6 @@ export default function Admin({
     valid,
     query = "",
     offset = 0,
-    key = token.current,
     bucket = manager?.bucket || "",
   ) {
     const { data, ttl } = await api(
@@ -269,13 +129,9 @@ export default function Admin({
                     : "users?" + new URLSearchParams({ search: query, offset }),
       "GET",
       null,
-      key,
     );
     if (!valid()) return;
-    token.current = key;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => clear(expired), ttl * 1000);
-    if (logs && !data.reset)
+    if (logs && manager && !data.reset)
       data.entries = data.entries
         .concat(manager.entries)
         .slice(0, data.capacity);
@@ -356,50 +212,26 @@ export default function Admin({
           english ? "en-GB" : "id-ID",
         )}
       </span>
-      <button
-        className="outline"
-        disabled={busy}
-        onClick={() =>
-          perform(async (valid) => {
-            try {
-              await api("token", "DELETE");
-              if (valid()) clear();
-            } catch {
-              if (valid())
-                clear(
-                  t(
-                    "Tampilan terkunci. Pencabutan token belum terkonfirmasi.",
-                    "View locked. Token revocation was not confirmed.",
-                  ),
-                );
-            }
-          })
-        }
-      >
-        <Lock />
-        {t("Kunci", "Lock")}
-      </button>
     </>
   );
+  if (!manager)
+    return error ? (
+      <div role="alert">
+        {error}
+        <button
+          className="outline"
+          onClick={() => perform((valid) => list(valid))}
+        >
+          {t("Coba lagi", "Retry")}
+        </button>
+      </div>
+    ) : (
+      <p role="status">{t("Memuat…", "Loading…")}</p>
+    );
   if (schema || logs || storage || backups || security || agents || webhooks)
     return (
       <div className="admin">
-        {!manager ? (
-          <>
-            {error && <p role="alert">{error}</p>}
-            <Unlock
-              schema={schema}
-              logs={logs}
-              storage={storage}
-              backups={backups}
-              agents={agents}
-              webhooks={webhooks}
-              security={security}
-              busy={busy}
-              unlock={(key) => perform((valid) => list(valid, "", 0, key))}
-            />
-          </>
-        ) : agents ? (
+        {agents ? (
           <Agents
             tables={info.tables}
             {...{
@@ -478,6 +310,7 @@ export default function Admin({
           />
         ) : (
           <Schema
+            readOnly={readOnly}
             migrations={migrations}
             {...{
               manager,
@@ -514,14 +347,9 @@ export default function Admin({
       </div>
       {!modal && error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {!manager && <MFA />}
-      {manager && <AuthSettings {...{ api, perform, busy }} />}
-      {!manager ? (
-        <Unlock
-          busy={busy}
-          unlock={(key) => perform((valid) => list(valid, "", 0, key))}
-        />
-      ) : (
+      <MFA />
+      <AuthSettings {...{ api, perform, busy }} />
+      {manager && (
         <section className="card directory">
           <header>
             <h2>{t("Pengguna", "Users")}</h2>

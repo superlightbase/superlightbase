@@ -16,15 +16,23 @@ export function bytes(n) {
   );
 }
 export async function request(url, key, options = {}) {
+  const studio =
+    url === "/studio/admin/account" ||
+    url === "/studio/admin/storage/usage" ||
+    url === "/studio/live" ||
+    url === "/studio/overview";
   const res = await fetch(url, {
     ...options,
     cache: "no-store",
     redirect: "error",
     headers: {
+      ...(studio ? { "X-SLB-Studio": "1" } : {}),
       ...(key ? { Authorization: "Bearer " + key } : {}),
       ...(options.body ? { "Content-Type": "application/json" } : {}),
     },
   });
+  if (studio && res.status === 401)
+    window.dispatchEvent(new Event("studio-expired"));
   const body =
     res.ok &&
     (url === "/studio/query" ||

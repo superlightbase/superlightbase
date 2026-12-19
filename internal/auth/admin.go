@@ -3,7 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
+
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -73,27 +73,17 @@ func (s *Service) accounts(ctx context.Context, search string, offset int) ([]ac
 
 func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *storage.Store) {
 	limit := rate.NewLimiter(1, 10)
+	s.mountLogin(router)
 	router.Route("/studio/admin", func(r chi.Router) {
 		r.Use(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-				if !ok || !strings.HasPrefix(token, adminPrefix) || len(token) != len(adminPrefix)+43 || s.IsApp(r.Header.Get("Authorization")) {
-					reply(w, nil, unauthorized)
-					return
-				}
 				timeout := 6 * time.Second
 				if r.Method != "GET" && (r.URL.Path == "/studio/admin/schema" || r.URL.Path == "/studio/admin/schema/rollback") {
 					timeout = 2 * time.Minute
 				}
 				ctx, cancel := context.WithTimeout(r.Context(), timeout)
 				defer cancel()
-				digest := sha256.Sum256([]byte(token))
-				var ttl int
-				err := s.db.QueryRowContext(ctx, `SELECT ceil(extract(epoch FROM expires_at-now()))::int
- FROM slb_auth.studio_admin_tokens WHERE digest=$1 AND expires_at>now()`, digest[:]).Scan(&ttl)
-				if errors.Is(err, sql.ErrNoRows) {
-					err = unauthorized
-				}
+				digest, ttl, err := s.studioAccess(r.WithContext(ctx))
 				if err != nil {
 					reply(w, nil, err)
 					return
@@ -116,6 +106,7 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 				s.audit(w, r.WithContext(ctx), next, digest)
 			})
 		})
+		s.mountAccounts(r)
 		r.Delete("/users/{user}/mfa", s.resetMFA)
 		s.mountSettings(r)
 		s.mountProviders(r)
@@ -131,8 +122,15 @@ func (s *Service) MountAdmin(router chi.Router, logs http.HandlerFunc, store *st
 		store.MountAdmin(r)
 		r.Get("/logs", logs)
 		r.Delete("/token", func(w http.ResponseWriter, r *http.Request) {
-			digest := sha256.Sum256([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))
-			_, err := s.db.ExecContext(r.Context(), "DELETE FROM slb_auth.studio_admin_tokens WHERE digest=$1", digest[:])
+			digest, _, err := s.studioAccess(r)
+			if err != nil {
+				reply(w, nil, err)
+				return
+			}
+			_, err = s.db.ExecContext(r.Context(), "DELETE FROM slb_auth.studio_admin_tokens WHERE digest=$1", digest[:])
+			if err == nil && r.Header.Get("Authorization") == "" {
+				http.SetCookie(w, studioCookie(r))
+			}
 			reply(w, map[string]bool{"ok": true}, err)
 		})
 		r.Get("/users", func(w http.ResponseWriter, r *http.Request) {

@@ -29,7 +29,7 @@ def main():
         parser.error("Invalid port")
     health = read(args.port, "/health")
     result = {key: health[key] for key in ("status", "version")}
-    tables = read(args.port, "/studio/overview")["tables"]
+    tables = read(args.port, "/studio/catalog")["tables"]
     if args.table:
         row = next((t for t in tables if t["name"] == args.table), None)
         if row is None:

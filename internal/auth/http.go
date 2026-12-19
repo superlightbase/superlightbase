@@ -177,6 +177,8 @@ func reply(w http.ResponseWriter, value any, err error) {
 		message := "Layanan autentikasi tidak tersedia"
 		status = 503
 		switch err {
+		case studioDenied:
+			status, message = 403, "Akses administrator ditolak"
 		case invalidAgent:
 			status, message = 400, "Periksa nama agen, kuota, tabel dan kolom aplikasi"
 		case invalidOAuth:

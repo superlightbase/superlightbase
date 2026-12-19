@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"golang.org/x/term"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -39,6 +42,48 @@ func main() {
 		}
 		return server.Run(cmd.Context(), cfg)
 	}})
+	var setupPort uint16
+	setup := &cobra.Command{Use: "setup", Short: "Siapkan proyek baru melalui Studio lokal", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		return server.Setup(cmd.Context(), path, setupPort, cmd.OutOrStdout())
+	}}
+	setup.Flags().Uint16Var(&setupPort, "port", 8090, "Port lokal Studio dan Core")
+	root.AddCommand(setup)
+	var reset bool
+	owner := &cobra.Command{Use: "studio-admin EMAIL", Short: "Buat akun administrator Studio", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return err
+		}
+		fd := int(os.Stdin.Fd())
+		var password []byte
+		if term.IsTerminal(fd) {
+			fmt.Fprint(os.Stderr, "Kata sandi baru (minimal 12 karakter): ")
+			password, err = term.ReadPassword(fd)
+			fmt.Fprintln(os.Stderr)
+			if err != nil {
+				return err
+			}
+			fmt.Fprint(os.Stderr, "Ulangi kata sandi: ")
+			again, e := term.ReadPassword(fd)
+			fmt.Fprintln(os.Stderr)
+			if e != nil || string(again) != string(password) {
+				return errors.New("kata sandi tidak cocok")
+			}
+		} else {
+			password, err = io.ReadAll(io.LimitReader(os.Stdin, 1027))
+			if err != nil {
+				return err
+			}
+			password = []byte(strings.TrimSuffix(strings.TrimSuffix(string(password), "\n"), "\r"))
+		}
+		if err = auth.SetStudioOwner(cmd.Context(), cfg.DatabaseURL, args[0], string(password), reset); err != nil {
+			return err
+		}
+		fmt.Println("Akun admin siap. Silakan masuk di Studio.")
+		return nil
+	}}
+	owner.Flags().BoolVar(&reset, "reset", false, "Ganti kredensial Owner, nonaktifkan 2FA Owner dan cabut semua sesi Studio")
+	root.AddCommand(owner)
 	root.AddCommand(&cobra.Command{Use: "admin-token", Short: "Terbitkan token admin Studio untuk 15 menit", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load(path)
 		if err != nil {

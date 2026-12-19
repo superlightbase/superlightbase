@@ -14,6 +14,7 @@ import (
 )
 
 type Config struct {
+	Project        string `json:"project,omitempty"`
 	StorageDir     string `json:"storage_dir,omitempty"`
 	Port           int    `json:"port"`
 	MaxConnections int    `json:"max_connections"`
@@ -23,6 +24,11 @@ type Config struct {
 
 func Init(path string) error {
 	cfg := Config{Port: 8090, MaxConnections: 10, DatabaseURL: "postgresql://127.0.0.1:5432/superlightbase_core"}
+	return InitProject(path, cfg)
+}
+
+// InitProject writes a new private configuration without replacing an existing one.
+func InitProject(path string, cfg Config) error {
 	cfg.APIKey = rand.Text()
 	// Publish a complete file atomically. A competing init cannot replace it.
 	f, err := os.CreateTemp(filepath.Dir(path), ".slb-init-*")

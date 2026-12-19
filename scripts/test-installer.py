@@ -1,6 +1,7 @@
 """Exercise installer guards without touching Docker or the network."""
 from pathlib import Path
 import os
+import re
 import socket
 import tempfile
 import unittest
@@ -27,7 +28,15 @@ class InstallerTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "compose.yaml").read_text()
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "compose.yaml"
-            path.write_text(source)
+            # The installer downloads a pinned release, while Compose tracks development.
+            pinned, count = re.subn(r"(?m)^(    image: superlightbase/core:)\d+\.\d+\.\d+$",
+                                    lambda match: match[1] + install.VERSION, source)
+            self.assertEqual(count, 1)
+            image = "image: superlightbase/core:" + install.VERSION
+            path.write_text(pinned.replace(image, image + "-unexpected"))
+            with self.assertRaisesRegex(SystemExit, "Unexpected Core build configuration"):
+                install.configure(path, "demo", 28444, 28191, ghcr=True)
+            path.write_text(pinned)
             install.configure(path, "demo", 28444, 28191, ghcr=True)
             data = path.read_text()
             self.assertIn("image: " + install.GHCR_IMAGE, data)

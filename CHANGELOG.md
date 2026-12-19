@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Added a local setup wizard, Studio sign-in with email and password, device session management, authenticator verification and recovery codes.
+- Added Owner, Admin, Developer and Viewer roles. Studio navigation reflects each role's access.
+- Redesigned the overview with interactive metrics, keyboard search, mobile navigation and system, light and dark themes.
+- Migrations 00016 and 00017 add Studio accounts. Stop older Core processes and back up PostgreSQL, storage and secrets before upgrading. Create the first Owner with `slb studio-admin EMAIL` when upgrading from 1.0.0. An existing 00016 account becomes Owner and browser sessions must sign in again. See [deployment notes](deploy/README.md).
+
 ## 1.0.0
 
 - Core packages the PostgreSQL REST API, authentication, Realtime, Storage and Studio in one executable for Linux ARM64 and AMD64.

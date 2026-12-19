@@ -1,18 +1,30 @@
 import React, { useState } from "react";
-import { t, bytes } from "./common";
+import { t } from "./common";
 import { ChevronDown } from "lucide-react";
 const clock = (time) => new Date(time).toTimeString().slice(0, 8);
-export default function Chart({ history, performance = false }) {
+export default function Chart({
+  history,
+  performance = false,
+  overview = false,
+}) {
   const [series, select] = useState(performance ? "rps" : "bytes");
   const label = {
     rps: t("Permintaan API", "API requests"),
     cpu_pct: "CPU Core",
+    p95_ms: t("Latensi P95", "P95 latency"),
+    error_pct: "HTTP 5xx",
     bytes: t("Heap Go", "Go heap"),
   }[series];
-  const unit = { rps: "req/s", cpu_pct: "%", bytes: "MiB" }[series];
+  const unit = {
+    rps: "req/s",
+    p95_ms: "ms",
+    error_pct: "%",
+    cpu_pct: "%",
+    bytes: "MiB",
+  }[series];
   const format = (d) =>
     series === "bytes"
-      ? bytes(d.bytes)
+      ? (d.bytes / 1048576).toFixed(2).replace(".", t(",", ".")) + " MiB"
       : (d[series] ?? 0).toFixed(2).replace(".", t(",", ".")) + " " + unit;
   const [minutes, range] = useState(1),
     [hover, set] = useState(null);
@@ -28,7 +40,8 @@ export default function Chart({ history, performance = false }) {
   );
   const low = Math.max(
     0,
-    Math.floor(Math.min(...values) / step) * step - step * 0.2,
+    Math.min(...values) -
+      (4 * step - (Math.max(...values) - Math.min(...values))) / 2,
   );
   const points = values.map((v, i) => [
     (1000 * i) / Math.max(1, data.length - 1),
@@ -42,15 +55,17 @@ export default function Chart({ history, performance = false }) {
   const [x, y] = points[idx];
   return (
     <section
-      className={performance ? "card chart performanceChart" : "card chart"}
+      className={
+        "card chart performanceChart" + (overview ? " overview-chart" : "")
+      }
     >
       <header>
         <h2>
           {performance
             ? t("Performa", "Performance")
-            : t("Memori Core", "Core memory")}
+            : t("Aktivitas Core", "Core activity")}
         </h2>
-        {performance && (
+        {(performance || overview) && (
           <label className="select">
             <select
               aria-label={t("Metrik grafik", "Chart metric")}
@@ -61,6 +76,8 @@ export default function Chart({ history, performance = false }) {
               }}
             >
               <option value="rps">{t("Permintaan API", "API requests")}</option>
+              <option value="p95_ms">{t("Latensi P95", "P95 latency")}</option>
+              <option value="error_pct">HTTP 5xx (%)</option>
               <option value="cpu_pct">CPU Core</option>
               <option value="bytes">{t("Heap Go", "Go heap")}</option>
             </select>
@@ -91,8 +108,27 @@ export default function Chart({ history, performance = false }) {
       </div>
       <div
         className="plot"
-        role="img"
-        aria-label={label + " " + format(last)}
+        role="slider"
+        tabIndex={0}
+        aria-valuemin={1}
+        aria-valuemax={points.length}
+        aria-valuenow={idx + 1}
+        aria-valuetext={clock(data[idx].time) + " " + format(data[idx])}
+        onBlur={() => set(null)}
+        onKeyDown={(e) => {
+          const position = {
+            ArrowLeft: idx - 1,
+            ArrowRight: idx + 1,
+            Home: 0,
+            End: points.length - 1,
+          }[e.key];
+          if (typeof position !== "number") return;
+          e.preventDefault();
+          set(
+            Math.max(0, Math.min(1, position / Math.max(1, points.length - 1))),
+          );
+        }}
+        aria-label={label}
         onPointerMove={(e) => {
           let r = e.currentTarget.getBoundingClientRect();
           set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));

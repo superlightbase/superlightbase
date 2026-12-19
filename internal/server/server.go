@@ -22,9 +22,17 @@ import (
 	"superlightbase/migrations"
 )
 
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 func Run(ctx context.Context, cfg config.Config) error {
+	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", cfg.Port))
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	return runCore(ctx, cfg, listener)
+}
+func runCore(ctx context.Context, cfg config.Config, listener net.Listener) error {
 	pg, err := pgx.ParseConfig(cfg.DatabaseURL)
 	if err != nil || pg.Database == "" {
 		return errors.New("periksa SLB_DATABASE_URL dan nama database PostgreSQL")
@@ -36,11 +44,6 @@ func Run(ctx context.Context, cfg config.Config) error {
 	db.SetMaxIdleConns(cfg.MaxConnections)
 	db.SetConnMaxIdleTime(time.Minute)
 	defer db.Close()
-	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", cfg.Port))
-	if err != nil {
-		return err
-	}
-	defer listener.Close()
 	startup, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	if err = db.PingContext(startup); err != nil {
@@ -62,7 +65,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	cancel()
 	store.StartBackups(ctx, pg, cfg.Port)
 	sessions.Hooks.Start(ctx)
-	srv := &http.Server{Handler: routes(ctx, db, sessions, store, pg), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: routes(ctx, db, sessions, store, pg, cfg.Project), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	slog.Info("Core siap", "version", Version, "address", listener.Addr().String(), "migrations_applied", applied)
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
@@ -84,7 +87,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 }
 
-func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *storage.Store, pg *pgx.ConnConfig) http.Handler {
+func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *storage.Store, pg *pgx.ConnConfig, project string) http.Handler {
 	router := chi.NewRouter()
 	logs := new(requestLog)
 	router.Use(logs.observe)
@@ -93,7 +96,7 @@ func routes(ctx context.Context, db *sql.DB, sessions *auth.Service, store *stor
 	go monitor.run(ctx)
 	go monitor.checks.run(ctx, db, store)
 	go sessions.PruneAgentEvents(ctx)
-	mountStudio(router, db, monitor, sessions, logs, store)
+	mountStudio(router, db, monitor, sessions, logs, store, project)
 	store.MountApp(router, sessions.AppAccess)
 	sessions.Mount(router)
 	queue := api.Mount(router, db, sessions)

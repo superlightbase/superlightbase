@@ -370,6 +370,7 @@ function Form({ tables, existing, close, busy, error, save, reset, validate }) {
 }
 
 export default function Schema({
+  readOnly = false,
   migrations,
   manager,
   controls,
@@ -451,14 +452,16 @@ export default function Schema({
           <header>
             <h2>slb_api</h2>
             {controls}
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => open("new")}
-            >
-              <Plus />
-              {newTable}
-            </button>
+            {!readOnly && (
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => open("new")}
+              >
+                <Plus />
+                {newTable}
+              </button>
+            )}
           </header>
           {notice && <p role="status">{notice}</p>}
           {!modal && error && <p role="alert">{error}</p>}
@@ -537,14 +540,16 @@ export default function Schema({
                         <h2>{table.name}</h2>
                         <p>{labels(table)}</p>
                       </div>
-                      <button
-                        className="outline"
-                        disabled={busy}
-                        onClick={() => open(table)}
-                      >
-                        <Plus />
-                        {newField}
-                      </button>
+                      {!readOnly && (
+                        <button
+                          className="outline"
+                          disabled={busy}
+                          onClick={() => open(table)}
+                        >
+                          <Plus />
+                          {newField}
+                        </button>
+                      )}
                     </header>
                     <div className="scroll">
                       <table>
