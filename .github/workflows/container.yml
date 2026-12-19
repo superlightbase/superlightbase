@@ -15,9 +15,9 @@ jobs:
     timeout-minutes: 25
     env:
       IMAGE: ghcr.io/superlightbase/core
-      VERSION: '1.0.0'
-      REVISION: 3a3942bd834af8a47eab71bd03c3dd5810e4c106
-      ARCHIVE_SHA256: f1654daf64a3814891ff4606f1b13c6c59cabf8b8be781067c4b839627ea7fb8
+      VERSION: '1.1.0'
+      REVISION: 11a85c52d4d805a4769991506c040ed701439d78
+      ARCHIVE_SHA256: 58325cea8c11815a85fae7acc2a85a874772d0c65a407ab6ac9a53e0e36adace
     steps:
       - name: Verify release archive and Linux binaries
         run: |
